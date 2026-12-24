@@ -1,0 +1,601 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORIGIN-0: Embracing Action-Centric Physical AI Pretraining</title>
+  <meta name="description" content="ORIGIN-0 is a 1B physics-native foundation model pretrained from scratch, in a single stage, with Representation-Action-World (RAW) learning on 28,000 hours of driving, navigation and manipulation data." />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="css/site.css" />
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/site.js"></script>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">ORIGIN<span>-0</span></a>
+    <div class="nav-links">
+      <a href="#overview" data-i18n="nav.overview">Overview</a>
+      <a href="#method" data-i18n="nav.method">Method</a>
+      <a href="#data" data-i18n="nav.data">Data</a>
+      <a href="#results" data-i18n="nav.results">Results</a>
+      <a href="#analysis" data-i18n="nav.analysis">Analysis</a>
+      <a href="#probing" data-i18n="nav.probing">Inside the Latent</a>
+      <a href="#real-world" data-i18n="nav.real">Real World</a>
+      <a href="#citation" data-i18n="nav.citation">Citation</a>
+    </div>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="zh">中文</button>
+    </div>
+    <a class="btn" href="assets/ORIGIN-0.pdf" target="_blank" rel="noopener" data-i18n="nav.paper">Paper</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============ HERO ============ -->
+<header class="hero" id="top">
+  <div class="hero-stage">
+    <video class="hero-bg" src="assets/videos/hero.mp4" poster="assets/videos/hero.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+    <div class="hero-shade"></div>
+    <div class="hero-tag" aria-hidden="true"></div>
+    <div class="hero-content">
+      <div class="eyebrow" data-i18n="hero.eyebrow">ZYT AI Team · Technical Report · December 2026</div>
+      <h1><span class="grad">ORIGIN-0</span></h1>
+      <p class="subtitle" data-i18n="hero.subtitle">Embracing Action-Centric Physical AI Pretraining</p>
+      <div class="meta" data-i18n="hero.meta">One 1B model for driving, navigation and manipulation, pretrained from scratch, in a single stage, without distillation.</div>
+      <div class="links">
+        <a class="btn primary" href="assets/ORIGIN-0.pdf" target="_blank" rel="noopener" data-i18n="hero.paper">Paper (PDF)</a>
+        <a class="btn disabled" href="#" data-i18n="hero.code">Code (coming soon)</a>
+        <a class="btn" href="#results" data-i18n="hero.bench">Benchmarks</a>
+      </div>
+    </div>
+  </div>
+  <figure class="hero-figure">
+    <div class="frame"><img src="assets/figures/fig3.jpg" alt="ORIGIN-0 system overview: training engine, inference engine and data engine" /></div>
+    <figcaption data-i18n="hero.cap"><b>System overview.</b> (a) The training engine pretrains ORIGIN-0 on a ~28,000 h multi-domain corpus. (b) The inference engine runs closed-loop control in latent space with optional imagination rollouts. (c) The data engine turns raw logs into aligned, curated pretraining episodes.</figcaption>
+  </figure>
+</header>
+
+<!-- ============ HIGHLIGHTS ============ -->
+<section class="hl" id="overview">
+  <div class="hl-head">
+    <div class="kicker" data-i18n="hl.kicker">Key Contributions</div>
+    <h2 data-i18n="hl.title">One Objective. One Backbone.<br>One Model for Cars and Robots.</h2>
+    <div class="hl-pills">
+      <span data-i18n="hl.pill1">Trained from scratch</span>
+      <span data-i18n="hl.pill2">Single stage</span>
+      <span data-i18n="hl.pill3">No distillation</span>
+      <span data-i18n="hl.pill4">No pretrained ViT / VLM / video model</span>
+    </div>
+  </div>
+
+  <div class="hl-grid">
+    <article class="hl-card c1">
+      <div class="hl-top"><span class="hl-idx">01</span><span class="hl-label" data-i18n="hl.c1.label">Learning Objective</span></div>
+      <h3 data-i18n="hl.c1.t">RAW Learning</h3>
+      <p class="hl-claim" data-i18n="hl.c1.claim">Predict the next latent state and latent action. Decode only the physical action. Never reconstruct a pixel.</p>
+      <p class="hl-desc" data-i18n="hl.c1.desc">Representation learning, world modeling and policy pretraining become three self-supervised losses in one latent space.</p>
+      <div class="hl-facts">
+        <div><b data-i18n="hl.c1.f1v">3</b><span data-i18n="hl.c1.f1">losses, one latent space</span></div>
+        <div><b data-i18n="hl.c1.f2v">0</b><span data-i18n="hl.c1.f2">pixels reconstructed</span></div>
+        <div><b data-i18n="hl.c1.f3v">✓</b><span data-i18n="hl.c1.f3">learns from action-free video</span></div>
+      </div>
+    </article>
+
+    <article class="hl-card c2">
+      <div class="hl-top"><span class="hl-idx">02</span><span class="hl-label" data-i18n="hl.c2.label">Architecture</span></div>
+      <h3 data-i18n="hl.c2.t">World Transformer</h3>
+      <p class="hl-claim" data-i18n="hl.c2.claim">A ViT-free, physics-native backbone that reads any camera rig at any frame rate.</p>
+      <p class="hl-desc" data-i18n="hl.c2.desc">3D viewing rays and physical-time encodings place every input in one 4D space-time frame; a generalist interface drives any embodiment.</p>
+      <div class="hl-facts">
+        <div><b>512</b><span data-i18n="hl.c2.f1">latent tokens for any input</span></div>
+        <div><b>4D</b><span data-i18n="hl.c2.f2">native space-time modeling</span></div>
+        <div><b data-i18n="hl.c2.f3v">Any</b><span data-i18n="hl.c2.f3">cameras · resolutions · embodiments</span></div>
+      </div>
+    </article>
+
+    <article class="hl-card c3">
+      <div class="hl-top"><span class="hl-idx">03</span><span class="hl-label" data-i18n="hl.c3.label">Foundation Model</span></div>
+      <h3>ORIGIN-0</h3>
+      <p class="hl-claim" data-i18n="hl.c3.claim">The first end-to-end JEPA to reach frontier results on non-toy Physical AI benchmarks.</p>
+      <p class="hl-desc" data-i18n="hl.c3.desc">One pretrained model transfers to open- and closed-loop driving, bimanual manipulation and real robots.</p>
+      <div class="hl-facts">
+        <div><b>1B</b><span data-i18n="hl.c3.f1">parameters</span></div>
+        <div><b>28k h</b><span data-i18n="hl.c3.f2">driving · navigation · manipulation</span></div>
+        <div><b>5</b><span data-i18n="hl.c3.f3">benchmarks + 2 real robots</span></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="num">8.22</div><div class="name"><span data-i18n="stat.wod.name">WOD-E2E RFS</span></div><div class="note" data-i18n="stat.wod.note">Open-loop planning on the test set; Spotlight 7.50</div></div>
+    <div class="stat"><div class="num">85.2</div><div class="name"><span data-i18n="stat.alpa.name">AlpaSim score</span></div><div class="note" data-i18n="stat.alpa.note">Closed-loop driving, zero-shot; 80.5 straight from pretraining</div></div>
+    <div class="stat"><div class="num">73.69<small>%</small></div><div class="name"><span data-i18n="stat.rt.name">RoboTwin 2.0 avg SR</span></div><div class="note" data-i18n="stat.rt.note">Clean 85.76% / Random 61.62%, with 1.3B params</div></div>
+    <div class="stat"><div class="num">78.1<small>%</small></div><div class="name"><span data-i18n="stat.lp.name">LIBERO-Plus SR</span></div><div class="note" data-i18n="stat.lp.note">Zero-shot robustness on 10,030 perturbed tasks</div></div>
+    <div class="stat"><div class="num">21.75<small>%</small></div><div class="name"><span data-i18n="stat.rd.name">RoboDojo SR</span></div><div class="note" data-i18n="stat.rd.note">Score 27.07; Memory 48.44%</div></div>
+  </div>
+</section>
+
+<!-- ============ WHY ============ -->
+<section class="section" id="why">
+  <div class="kicker" data-i18n="why.kicker">Motivation</div>
+  <h2 data-i18n="why.title">Pretrain for Action, Not for Pixels or Language</h2>
+  <p class="lead" data-i18n="why.lead">Today's Physical AI mostly picks which Digital-AI model to inherit: VLAs start from vision-language models, WAMs from video generators, and representation-based policies from DINO or V-JEPA.</p>
+  <p data-i18n="why.p1">These priors help, but each objective was built for another domain. Language pretraining does not learn action-conditioned dynamics, and video generation spends capacity on appearance details that do not affect control. Real robots also bring many cameras, frame rates and action spaces that fixed ViT backbones handle poorly. ORIGIN-0 starts from a different premise: the objective should be <b>action-centric</b> and the architecture <b>physics-native</b>.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr data-i18n="why.thead"><th>Paradigm</th><th>Core formulation</th><th>Pixel-free</th><th>From scratch</th><th>World modeling</th><th>Action-free video</th><th>Direct policy</th><th>Trajectory rollout</th><th>Cross-embodiment</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>VLA</td><td>\(p(u_t \mid v_t, I_t)\)</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td><td class="part" data-i18n="t.partial">Partial</td></tr>
+        <tr><td>WAM</td><td>\(p(v_{t+1}, u_t \mid v_t, I_t)\)</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="part" data-i18n="t.partial">Partial</td></tr>
+        <tr><td>JEPA-AC</td><td>\(p(s_{t+1} \mid s_t, u_t)\)</td><td class="yes">✓</td><td class="part" data-i18n="t.partial">Partial</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td></tr>
+        <tr class="ours"><td data-i18n="t.rawours">RAW (ours)</td><td>\(p(u_t \mid s_t, a_t),\ p(s_{t+1} \mid s_t, a_t),\ p(a_t \mid s_t)\)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption data-i18n="why.cap">Condensed from Table 1 of the report. \(v_t\): visual observation, \(I_t\): instruction, \(s_t / a_t\): latent state / latent action, \(u_t\): physical control.</figcaption>
+</section>
+
+<!-- ============ METHOD ============ -->
+<section class="section" id="method">
+  <div class="kicker" data-i18n="m.kicker">Method</div>
+  <h2 data-i18n="m.title">RAW Learning: Three Predictions in One Latent Space</h2>
+  <p data-i18n="m.p1">ORIGIN-0 encodes observation history into a latent state \(s_t\). An inverse dynamics encoder infers a compact latent action \(a_t\) from the transition \((s_t, s_{t+1})\). A variational bound on \(-\log p(u_t, s_{t+1} \mid s_t)\) gives three equally weighted terms:</p>
+  <div data-i18n="m.eq">\[ \mathcal{L}_{\text{RAW}} = \underbrace{\mathcal{L}_{\text{action}}}_{\text{decode } u_t} + \underbrace{\mathcal{L}_{\text{dynamics}}}_{\text{predict } s_{t+1}} + \underbrace{\mathcal{L}_{\text{policy}}}_{\text{predict } a_t} \]</div>
+
+  <div class="cards">
+    <div class="card">
+      <h4 data-i18n="m.c1.t">Action Reconstruction</h4>
+      <div class="formula">\(p_\theta(u_t \mid s_t, a_t)\)</div>
+      <p data-i18n="m.c1.p">A flow-matching decoder turns latents into executable action chunks. This is the only explicit decoding target and keeps the latent space grounded in real control.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="m.c2.t">Latent State Prediction</h4>
+      <div class="formula">\(p_\theta(s_{t+1} \mid s_t, a_t)\)</div>
+      <p data-i18n="m.c2.p">A forward dynamics model predicts the next latent state, so the model learns how the world evolves without rendering a single pixel.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="m.c3.t">Latent Action Prediction</h4>
+      <div class="formula">\(p_\theta(a_t \mid s_t)\)</div>
+      <p data-i18n="m.c3.p">A prior learns to predict the latent action from the current state alone. At test time this gives a direct System-1 policy with no future frames or search.</p>
+    </div>
+  </div>
+
+  <figure>
+    <div class="frame"><img src="assets/figures/fig1.jpg" alt="Breakdown of the RAW training objective" loading="lazy" /></div>
+    <figcaption data-i18n="m.fig1"><b>The RAW objective.</b> \(\mathcal{L}_{\text{action}}\) needs action labels. \(\mathcal{L}_{\text{dynamics}}\) and \(\mathcal{L}_{\text{policy}}\) work on any interaction data, including action-free video. Turning off \(\mathcal{L}_{\text{policy}}\) lets the model learn from failed episodes.</figcaption>
+  </figure>
+
+  <ul class="points">
+    <li data-i18n="m.pt1"><b>Collapse prevention is cheap.</b> A stop-gradient on the two latent targets is enough. Following SimSiam, the dynamics and policy losses cannot move their own targets: they become \(-\log p_\theta(\mathrm{sg}(s_{t+1}) \mid s_t, a_t)\) and \(-\log p_\theta(\mathrm{sg}(a_t) \mid s_t)\). The action loss keeps full gradients, so physical supervision still shapes both encoders. Together they prevent representation collapse at no extra training cost, with no EMA target network or extra regularizer to tune.</li>
+    <li data-i18n="m.pt2"><b>Two inference modes.</b> Single-chunk control uses the encoder, latent action prior and decoder (0.9B active), with no future frames and no inverse dynamics. Multi-chunk rollout adds the forward model: it predicts the next latent state from the proposed action and repeats, planning long horizons without re-encoding images (1.1B active).</li>
+  </ul>
+
+  <h3 data-i18n="m.arch.title">Architecture: Five Modules Around Two Latents</h3>
+  <p data-i18n="m.arch.p1">ORIGIN-0 implements the three RAW predictions with five Transformer modules that share one block design (width 1024, 12 layers each). They communicate only through two latents: the state \(s_t\) with 512 tokens, and the compact action \(a_t\) with 32 tokens. The World Transformer writes \(s_t\); three latent dynamics modules move between \(s_t\) and \(a_t\); the Generalist Action Interface turns them into physical commands.</p>
+  <figure>
+    <div class="frame"><img src="assets/figures/fig2.png" alt="ORIGIN-0 architecture in training and inference" loading="lazy" /></div>
+    <figcaption data-i18n="m.fig2"><b>Architecture.</b> (a) Training: the inverse dynamics encoder infers posterior latent actions that condition both the action interface and the forward dynamics model. (b) Inference: the inverse dynamics encoder is dropped; the latent action prior drives control, and the forward model can roll out future latents.</figcaption>
+  </figure>
+
+  <div class="modules">
+    <div class="module">
+      <div class="module-head"><span class="module-tag" data-i18n="m.mod1.tag">Encoder · 270M</span><h4 data-i18n="m.mod1.t">World Transformer</h4><div class="module-sub" data-i18n="m.mod1.s">Sensors and instructions → latent state \(s_t\)</div></div>
+      <ul>
+        <li data-i18n="m.mod1.1"><b>ViT-free fusion.</b> 512 latent queries cross-attend to every image patch, proprioception and instruction token in every layer. More cameras or higher resolution only add a linear read cost.</li>
+        <li data-i18n="m.mod1.2"><b>Plücker rays.</b> Each patch carries its 3D viewing ray in the robot or ego frame, for pinhole and fisheye cameras alike. Uncalibrated video falls back to a learned missing-calibration embedding.</li>
+        <li data-i18n="m.mod1.3"><b>Physical-time RoPE.</b> Temporal attention uses timestamps in seconds, so data at any frame rate shares one clock. Training windows span 7 s to 42 s.</li>
+        <li data-i18n="m.mod1.4"><b>Sequence packing.</b> Any number of cameras, resolutions and aspect ratios fit in one batch without padding.</li>
+      </ul>
+    </div>
+    <div class="module">
+      <div class="module-head"><span class="module-tag" data-i18n="m.mod2.tag">Latent dynamics · 620M</span><h4 data-i18n="m.mod2.t">Inverse, Forward and Prior</h4><div class="module-sub" data-i18n="m.mod2.s">Reason in latent space, never in pixels</div></div>
+      <ul>
+        <li data-i18n="m.mod2.1"><b>Inverse dynamics</b> \(g_\psi(s_t, s_{t+1})\) infers the latent action from two consecutive states. The 32-token bottleneck means even action-free video yields valid targets. Used in training only.</li>
+        <li data-i18n="m.mod2.2"><b>Forward dynamics</b> \(p_\theta(s_{t+1} \mid s_t, a_t)\) predicts the next state, which enables multi-chunk rollout without rendering or re-encoding frames.</li>
+        <li data-i18n="m.mod2.3"><b>Latent action prior</b> \(p_\theta(a_t \mid s_t)\) proposes the action from the current state, conditioned on the target horizon. It is the System-1 policy at test time.</li>
+      </ul>
+    </div>
+    <div class="module">
+      <div class="module-head"><span class="module-tag" data-i18n="m.mod3.tag">Decoder · 430M</span><h4 data-i18n="m.mod3.t">Generalist Action Interface</h4><div class="module-sub" data-i18n="m.mod3.s">Latents → commands for any embodiment</div></div>
+      <ul>
+        <li data-i18n="m.mod3.1"><b>Continuous-time queries.</b> Commands are queried at native timestamps for up to 5 targets per embodiment, so execution rate is independent of the data rate.</li>
+        <li data-i18n="m.mod3.2"><b>One action tensor.</b> Each target gets 10 dims: relative SE(3) pose (3D translation + 6D rotation) plus gripper, or absolute joint angles. One decoder covers cars, mobile bases, arms and joints.</li>
+        <li data-i18n="m.mod3.3"><b>Flow matching.</b> An x-prediction flow-matching decoder with per-target q01/q99 normalization; 10 Euler steps at inference.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr data-i18n="m.tbl.head"><th>Module</th><th>RAW role</th><th>Output</th><th>Params</th><th>Used at inference</th></tr></thead>
+      <tbody>
+        <tr><td data-i18n="m.tbl.wot">World Transformer</td><td>\(f_\phi(x_{0:t})\)</td><td>512 × 1024</td><td>270M</td><td data-i18n="m.tbl.always">Always</td></tr>
+        <tr><td data-i18n="m.tbl.inv">Inverse Dynamics Encoder</td><td>\(g_\psi(s_t, s_{t+1})\)</td><td>32 × 1024</td><td>200M</td><td data-i18n="m.tbl.train">Training only</td></tr>
+        <tr><td data-i18n="m.tbl.fwd">Forward Dynamics Predictor</td><td>\(p_\theta(s_{t+1} \mid s_t, a_t)\)</td><td>512 × 1024</td><td>210M</td><td data-i18n="m.tbl.multi">Multi-chunk rollout</td></tr>
+        <tr><td data-i18n="m.tbl.lat">Latent Action Predictor</td><td>\(p_\theta(a_t \mid s_t)\)</td><td>32 × 1024</td><td>210M</td><td data-i18n="m.tbl.always">Always</td></tr>
+        <tr><td data-i18n="m.tbl.dec">Flow-Matching Action Decoder</td><td>\(p_\theta(u_t \mid s_t, a_t)\)</td><td>\(K_t \times G \times 10\)</td><td>430M</td><td data-i18n="m.tbl.always">Always</td></tr>
+        <tr class="ours"><td data-i18n="m.tbl.total">Total (train / rollout / single-chunk)</td><td>–</td><td>–</td><td>1.3B / 1.1B / 0.9B</td><td>–</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ DATA ============ -->
+<section class="section" id="data">
+  <div class="kicker" data-i18n="d.kicker">Data Engine</div>
+  <h2 data-i18n="d.title">27,888 Hours of Physical Experience, One Protocol</h2>
+  <p data-i18n="d.p1">Pretraining from scratch needs large, temporally synchronized and spatially consistent episodes from many embodiments. The data engine collects them from driving logs, teleoperation, simulation and internet video, aligns every source to one timeline and one coordinate convention, and filters them through a three-stage curation pipeline.</p>
+
+  <div class="stack" aria-label="Corpus composition by domain">
+    <div style="width:31.3%;background:#5ec8ff" data-i18n="d.driving">Driving</div>
+    <div style="width:6.3%;background:#5fd3a0"></div>
+    <div style="width:62.3%;background:#8b7cff" data-i18n="d.manip">Manipulation</div>
+  </div>
+  <div class="stack-legend">
+    <span><i style="background:#5ec8ff"></i><span data-i18n="d.l1">Driving 8,741 h</span></span>
+    <span><i style="background:#5fd3a0"></i><span data-i18n="d.l2">Navigation 1,769 h</span></span>
+    <span><i style="background:#8b7cff"></i><span data-i18n="d.l3">Manipulation 17,378 h</span></span>
+  </div>
+
+  <h3 data-i18n="d.c.title">Collection: Three Domains, from Roads to Tabletops</h3>
+  <div class="modules">
+    <div class="module">
+      <div class="module-head"><span class="module-tag t-drive" data-i18n="d.c1.tag">8,741 h</span><h4 data-i18n="d.c1.t">Driving</h4><div class="module-sub" data-i18n="d.c1.s">High-speed ego-motion and multi-agent traffic</div></div>
+      <ul>
+        <li data-i18n="d.c1.1"><b>13 driving datasets, 3,242 h.</b> Over 25 countries with left- and right-hand traffic, from a single front camera up to 8-camera surround views.</li>
+        <li data-i18n="d.c1.2"><b>Beyond passenger cars.</b> Heavy trucks with trailer occlusions, delivery vehicles with abrupt cut-ins, plus heavy rain, fog, snow and construction zones.</li>
+        <li data-i18n="d.c1.3"><b>IVPA-Driving, 5,498 h.</b> In-house internet driving video. A ViPE-based reconstruction recovers 6-DoF camera trajectories, which become pseudo-action labels.</li>
+      </ul>
+    </div>
+    <div class="module">
+      <div class="module-head"><span class="module-tag t-nav" data-i18n="d.c2.tag">1,769 h</span><h4 data-i18n="d.c2.t">Navigation</h4><div class="module-sub" data-i18n="d.c2.s">Low-speed motion indoors, on sidewalks and off-road</div></div>
+      <ul>
+        <li data-i18n="d.c2.1"><b>Language-guided indoor navigation.</b> Discrete VLN-CE paths (R2R, RxR) are turned into continuous, executable trajectories with MPC in Habitat.</li>
+        <li data-i18n="d.c2.2"><b>Real mobile robots.</b> Wheeled robots weaving through crowds (RoboSense) and quadrupeds on forest trails and mountain terrain (GrandTour).</li>
+        <li data-i18n="d.c2.3"><b>Walking and cycling video, 1,432 h.</b> Internet egocentric video with reconstructed trajectories, plus action-free animal-view video from EgoPet.</li>
+      </ul>
+    </div>
+    <div class="module">
+      <div class="module-head"><span class="module-tag t-manip" data-i18n="d.c3.tag">17,378 h</span><h4 data-i18n="d.c3.t">Manipulation</h4><div class="module-sub" data-i18n="d.c3.s">Contact-rich single- and dual-arm skills</div></div>
+      <ul>
+        <li data-i18n="d.c3.1"><b>Real multi-embodiment data.</b> DROID, OXE, RoboMIND 1/2 and RoboCOIN cover a dozen-plus platforms, hundreds of environments and 400+ object categories.</li>
+        <li data-i18n="d.c3.2"><b>Bimanual and mobile.</b> Handovers, folding and assembly (ABC-130k), and mobile dual-arm robots (AgiBotWorld-Beta, Galaxea).</li>
+        <li data-i18n="d.c3.3"><b>Simulation at scale.</b> InternData-A1 adds 630k trajectories over 70 tasks with rigid, articulated, deformable and fluid objects. Benchmark training splits track closed-loop progress.</li>
+      </ul>
+    </div>
+  </div>
+
+  <details class="full sources">
+    <summary data-i18n="d.src.sum">Show all data sources</summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr data-i18n="d.src.head"><th>Domain</th><th>Embodiment</th><th>Acquisition</th><th>Data sources</th><th>Hours</th></tr></thead>
+        <tbody>
+          <tr><td data-i18n="d.driving">Driving</td><td data-i18n="d.src.vehicle">Vehicle</td><td data-i18n="d.src.log">Driving log</td><td class="wrap">Argoverse 2, comma1M, CoVLA, DrivingDojo, KITScenes-LongTail, MAN TruckScenes, nuPlan, nuScenes, PhysicalAI-AV, TruckDrive, Waymo Open Dataset, WOD-E2E, ZOD</td><td>3,242</td></tr>
+          <tr><td></td><td></td><td data-i18n="d.src.web">Internet video</td><td class="wrap">IVPA-Driving</td><td>5,498</td></tr>
+          <tr><td data-i18n="d.nav">Navigation</td><td data-i18n="d.src.ego">Ego camera</td><td data-i18n="d.src.web">Internet video</td><td class="wrap">IVPA-Cycling, IVPA-Pedestrian, EgoPet</td><td>1,516</td></tr>
+          <tr><td></td><td data-i18n="d.src.mobile">Mobile robot</td><td data-i18n="d.src.tele">Teleoperation</td><td class="wrap">RoboSense, GrandTour</td><td>47</td></tr>
+          <tr><td></td><td></td><td data-i18n="d.src.sim">Simulation</td><td class="wrap">VLN-CE (R2R, RxR)</td><td>206</td></tr>
+          <tr><td data-i18n="d.manip">Manipulation</td><td data-i18n="d.src.single">Single arm</td><td data-i18n="d.src.tele">Teleoperation</td><td class="wrap">DROID, OXE (BC-Z, Fractal, Bridge), RoboMIND (Franka, UR5e)</td><td>946</td></tr>
+          <tr><td></td><td></td><td data-i18n="d.src.sim">Simulation</td><td class="wrap">InternData-A1 (Franka), LIBERO, RoboMIND (Franka Sim)</td><td>1,567</td></tr>
+          <tr><td></td><td data-i18n="d.src.dual">Dual arm</td><td data-i18n="d.src.tele">Teleoperation</td><td class="wrap">ABC-130k, AgiBotWorld-Beta, RoboMIND (AgileX, FR3 Dual, Tien Kung), RoboMIND 2.0 (Real), Galaxea Open-World, RoboCOIN, RoboDojo (Real)</td><td>8,776</td></tr>
+          <tr><td></td><td></td><td data-i18n="d.src.sim">Simulation</td><td class="wrap">InternData-A1 (Genie-1, Lift-2, Split Aloha), RoboMIND (Tien Kung Sim), RoboMIND 2.0 (FrankaSim), RoboDojo (Sim), RoboTwin (Clean)</td><td>6,090</td></tr>
+          <tr class="ours"><td data-i18n="d.src.total">Total</td><td></td><td></td><td></td><td>~27,888</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <h3 data-i18n="d.a.title">Alignment: One Timeline, One Coordinate System, One Scale</h3>
+  <p data-i18n="d.a.p">Naively mixing sources gives conflicting supervision: clocks drift, axes point different ways, and grippers disagree on what "open" means. Every trajectory is standardized along three axes before training.</p>
+  <div class="cards">
+    <div class="card">
+      <h4 data-i18n="d.a1.t">Temporal</h4>
+      <p data-i18n="d.a1.p">A uniform timeline anchored on the primary camera synchronizes all views, states, actions and instructions. A missing auxiliary frame masks only that view; a missing primary frame masks the whole step without shifting the grid.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="d.a2.t">Spatial</h4>
+      <p data-i18n="d.a2.p">FLU base frames, RDF camera frames, end-effector origins moved to the grasp center (TCP) via URDF, and gripper aperture normalized to [0, 1]. A per-setup rigid transform aligns workspaces while keeping metric distances.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="d.a3.t">Statistical</h4>
+      <p data-i18n="d.a3.p">Motion spans meters for cars and millimeters for grippers. Per-target q01/q99, mean and std are computed separately for driving, navigation, arm, gripper and joint targets, so large motions don't swamp fine manipulation.</p>
+    </div>
+  </div>
+  <figure>
+    <div class="frame"><img src="assets/figures/fig4.png" alt="Temporal and spatial alignment" loading="lazy" /></div>
+    <figcaption data-i18n="d.fig4"><b>Alignment.</b> (a) A shared episode timeline with tolerance gating synchronizes asynchronous streams. (b) Canonical base, camera, TCP and gripper conventions plus a per-setup rigid workspace transform.</figcaption>
+  </figure>
+
+  <h3 data-i18n="d.q.title">Curation: Three Stages of Quality Control</h3>
+  <p data-i18n="d.q.p">The pipeline removes corrupted and inconsistent data, and repairs what it can instead of discarding it: missing poses are recovered with forward kinematics, and wrong instructions are re-captioned from the video.</p>
+  <div class="cards">
+    <div class="card">
+      <h4 data-i18n="d.q1.t">1 · Single-Modal Quality</h4>
+      <p data-i18n="d.q1.p">Drops black, corrupted and frozen frames while keeping genuine pauses, and requires the gripper to stay in view. Suppresses kinematic spikes with median and Gaussian filtering. Fixes empty, truncated or vague instructions.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="d.q2.t">2 · Cross-Modal Consistency</h4>
+      <p data-i18n="d.q2.p">Projects the URDF robot model into the image and checks its overlap with a SAM3 mask. Checks that states follow commands after lag compensation. A VLM audits whether video and instruction agree on object, action, direction, order and completion.</p>
+    </div>
+    <div class="card">
+      <h4 data-i18n="d.q3.t">3 · Trajectory and Segment Selection</h4>
+      <p data-i18n="d.q3.p">Keeps meaningful stops in driving and downsamples straight cruising. Trims idle heads and tails in manipulation while keeping pre-grasp alignment. Removes collisions and stalls in VLN-CE. Splits internet video at shot cuts.</p>
+    </div>
+  </div>
+  <figure>
+    <div class="frame"><img src="assets/figures/fig5.jpg" alt="Three-stage data curation" loading="lazy" /></div>
+    <figcaption data-i18n="d.fig5"><b>Curation pipeline</b> with examples from Bridge, RoboCOIN, InternData-A1, DROID, AgiBotWorld-Beta, VLN-CE and IVPA.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="section" id="results">
+  <div class="kicker" data-i18n="r.kicker">Benchmarks</div>
+  <h2 data-i18n="r.title">One Pretrained Model, Frontier Results Across Domains</h2>
+  <p data-i18n="r.p1">The same ORIGIN-0 checkpoint is fine-tuned or evaluated directly on each benchmark. Bars show the strongest baselines from each table; open "Show full table" for every method and sub-metric.</p>
+
+  <div class="bench-grid">
+    <div class="bench" data-bench="wod">
+      <h4>Waymo WOD-E2E</h4>
+      <div class="metric" data-i18n="r.wod.m">Open-loop planning · RFS overall (higher is better)</div>
+      <div class="chart" data-top="7"></div>
+      <p class="takeaway" data-i18n="r.wod.t">8.22 overall and 7.50 on spotlight scenarios, ahead of the 2025 winner Poutine and recent VLAs. It also has the lowest ADE at 3 s and 5 s.</p>
+      <div class="full-table"></div>
+    </div>
+
+    <div class="bench" data-bench="alpasim">
+      <h4>NVIDIA AlpaSim</h4>
+      <div class="metric" data-i18n="r.alpa.m">Closed-loop driving · zero-shot, 441 scenes</div>
+      <div class="chart" data-top="6"></div>
+      <p class="takeaway" data-i18n="r.alpa.t">The pretrained model scores 80.5 without any AlpaSim data. Fine-tuning only the action decoder raises it to 85.2 and cuts off-road and corridor violations by about 35%.</p>
+      <div class="full-table"></div>
+    </div>
+
+    <div class="bench" data-bench="robotwin">
+      <h4>RoboTwin 2.0</h4>
+      <div class="metric" data-i18n="r.rt.m">Bimanual, 50 tasks · trained on clean demos only</div>
+      <div class="chart" data-top="7"></div>
+      <p class="takeaway" data-i18n="r.rt.t">Best clean/random balance at 1.3B parameters. It beats the 8B UniWAM by 2.35 points, and has 37 tasks at ≥80% success on the clean set.</p>
+      <div class="full-table"></div>
+    </div>
+
+    <div class="bench" data-bench="liberoplus">
+      <h4>LIBERO-Plus</h4>
+      <div class="metric" data-i18n="r.lp.m">Zero-shot robustness · fine-tuned only on standard LIBERO</div>
+      <div class="chart" data-top="8"></div>
+      <p class="takeaway" data-i18n="r.lp.t">78.1% overall across 10,030 perturbed tasks: 97.4% under lighting changes, 96.3% under sensor noise and 78.0% under camera viewpoint shifts. Language perturbation (26.4%) is the clear weak spot of training without a pretrained VLM.</p>
+      <div class="full-table"></div>
+    </div>
+
+    <div class="bench wide" data-bench="robodojo">
+      <h4>RoboDojo</h4>
+      <div class="metric" data-i18n="r.rd.m">42 tasks, 5 capability dimensions · success rate</div>
+      <div class="chart" data-top="7"></div>
+      <p class="takeaway" data-i18n="r.rd.t">21.75% SR and a 27.07 score, close to GPT-6 Astra (22.48% / 28.97). Memory reaches 48.44% thanks to long-context modeling. Open-vocabulary tasks remain hard without a VLM.</p>
+      <div class="full-table"></div>
+    </div>
+  </div>
+
+  <h3 id="videos" data-i18n="v.title">Rollout Videos</h3>
+  <p data-i18n="v.p1">Each reel collects evaluation episodes from one benchmark across many scenes. All clips come from the same pretrained ORIGIN-0 model.</p>
+
+  <div class="reels wall">
+    <div class="wall-tile wide">
+      <div class="wall-label"><span class="wall-name">Waymo WOD-E2E</span><span class="wall-score t-drive">RFS 8.22</span></div>
+      <div class="reel"><video src="assets/videos/waymo.mp4" poster="assets/videos/waymo.jpg" muted playsinline loop controls preload="metadata"></video></div>
+      <p class="reel-cap" data-i18n="v.waymo"><b>Open-loop planning on WOD-E2E · 15 scenes · 2 min.</b> Left turns, roadwork, cyclists, night, rain, fog and freeway traffic. The top view shows the 5 s trajectory predicted from three front cameras.</p>
+    </div>
+    <div class="wall-tile wide">
+      <div class="wall-label"><span class="wall-name">NVIDIA AlpaSim</span><span class="wall-score t-drive">Score 85.2</span></div>
+      <div class="reel"><video src="assets/videos/alpasim.mp4" poster="assets/videos/alpasim.jpg" muted playsinline loop controls preload="metadata"></video></div>
+      <p class="reel-cap" data-i18n="v.alpasim"><b>Zero-shot closed-loop driving in AlpaSim · 10 scenes · 2× speed.</b> Car following, interaction, route navigation, traffic lights and vulnerable road users. The model never saw AlpaSim data during training.</p>
+    </div>
+    <div class="wall-tile">
+      <div class="wall-label"><span class="wall-name">RoboTwin 2.0</span><span class="wall-score t-manip">SR 73.69%</span></div>
+      <div class="reel"><video src="assets/videos/robotwin.mp4" poster="assets/videos/robotwin.jpg" muted playsinline loop controls preload="metadata"></video></div>
+      <p class="reel-cap" data-i18n="v.robotwin"><b>Bimanual manipulation on RoboTwin 2.0 · 12 tasks × 3 episodes.</b> Every episode runs in the randomized setting with clutter, new textures and unseen instructions, although training used clean demos only.</p>
+    </div>
+    <div class="wall-tile">
+      <div class="wall-label"><span class="wall-name">LIBERO-Plus</span><span class="wall-score t-manip">SR 78.1%</span></div>
+      <div class="reel"><video src="assets/videos/liberoplus.mp4" poster="assets/videos/liberoplus.jpg" muted playsinline loop controls preload="metadata"></video></div>
+      <p class="reel-cap" data-i18n="v.liberoplus"><b>Zero-shot robustness on LIBERO-Plus · 9 long-horizon tasks.</b> Changed lighting, textures, camera viewpoints and sensor noise, shown from the third-person and wrist cameras. The policy was fine-tuned only on standard LIBERO.</p>
+    </div>
+    <div class="wall-tile">
+      <div class="wall-label"><span class="wall-name">RoboDojo</span><span class="wall-score t-manip">SR 21.75%</span></div>
+      <div class="reel"><video src="assets/videos/robodojo.mp4" poster="assets/videos/robodojo.jpg" muted playsinline loop controls preload="metadata"></video></div>
+      <p class="reel-cap" data-i18n="v.robodojo"><b>RoboDojo · 8 tasks across four capability dimensions.</b> Generalization, precision, long-horizon and memory tasks, shown from the head camera and both wrist cameras with the language instruction below.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ANALYSIS ============ -->
+<section class="section" id="analysis">
+  <div class="kicker" data-i18n="a.kicker">Analysis</div>
+  <h2 data-i18n="a.title">What Drives the Performance</h2>
+
+  <div data-tabs>
+    <div class="tabs">
+      <button class="tab active" data-i18n="a.tab1">Scaling with Pretraining</button>
+      <button class="tab" data-i18n="a.tab2">One Checkpoint, All Tasks</button>
+      <button class="tab" data-i18n="a.tab3">Sensor Generalization</button>
+      <button class="tab" data-i18n="a.tab4">Objective Ablation</button>
+    </div>
+
+    <div class="tab-panel active">
+      <p data-i18n="a.s.p1">Open-loop errors fall steadily across 29 validation sets. From the first to the last evaluation, mean ADE drops <b>73.0%</b> for manipulation, <b>90.4%</b> for in-domain driving and <b>81.6%</b> for zero-shot driving. Zero-shot driving ADE goes from 13.70 m to 2.55 m within the first 100k steps.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig10.png" alt="Open-loop trajectory prediction throughout pretraining" loading="lazy" /></div>
+        <figcaption data-i18n="a.fig10"><b>Open-loop prediction during pretraining.</b> 5 s position, orientation and joint errors for manipulation, plus in-domain and zero-shot driving.</figcaption>
+      </figure>
+      <p data-i18n="a.s.p2">Closed-loop skill grows with it. AlpaSim rises from 63.7 to 80.5 between 200k and 800k steps. Mean manipulation success rises from 37.0% to 63.3% under end-effector control and from 24.5% to 59.5% under joint control.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig12.png" alt="Closed-loop performance throughout pretraining" loading="lazy" /></div>
+        <figcaption data-i18n="a.fig12"><b>Closed-loop performance during pretraining.</b> Driving on AlpaSim (left) and mean success over four manipulation benchmarks (center: EEF control, right: joint control).</figcaption>
+      </figure>
+    </div>
+
+    <div class="tab-panel">
+      <p data-i18n="a.u.p1">A single 1.3M-step checkpoint, with no benchmark-specific post-training or mode switching, averages <b>59.12%</b> across five manipulation settings under both end-effector and joint control. In-domain demonstrations make up only 0.82% of the pretraining mix.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr data-i18n="a.u.head"><th>Benchmark</th><th>EEF</th><th>Joint</th><th>Avg</th></tr></thead>
+          <tbody>
+            <tr><td>LIBERO</td><td>96.76%</td><td>87.94%</td><td>92.35%</td></tr>
+            <tr><td>LIBERO-Plus</td><td>73.45%</td><td>69.10%</td><td>71.27%</td></tr>
+            <tr><td>RoboTwin 2.0 (Clean)</td><td>81.08%</td><td>74.73%</td><td>77.91%</td></tr>
+            <tr><td>RoboTwin 2.0 (Clean→Random)</td><td>45.08%</td><td>49.21%</td><td>47.15%</td></tr>
+            <tr><td>RoboDojo</td><td>6.17%</td><td>7.72%</td><td>6.94%</td></tr>
+            <tr class="ours"><td data-i18n="a.u.mean">Five-benchmark mean</td><td>60.51%</td><td>57.74%</td><td>59.12%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig13.png" alt="Success rate per manipulation benchmark and control mode" loading="lazy" /></div>
+        <figcaption data-i18n="a.fig13"><b>Per-benchmark success during pretraining</b> under EEF (top) and joint (bottom) control. Triangles mark the shared 1,300k checkpoint.</figcaption>
+      </figure>
+    </div>
+
+    <div class="tab-panel">
+      <p data-i18n="a.g.p1"><b>Camera rays matter for new platforms.</b> Without camera parameters, in-domain ADE barely changes (4.52 m vs. 4.27 m). Zero-shot ADE on the unseen Argoverse 2, however, jumps from 4.04 m to 6.51 m. With rays, zero-shot error matches in-domain error.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig14.png" alt="Ablation on camera parameter inputs in driving" loading="lazy" /></div>
+        <figcaption data-i18n="a.fig14"><b>Camera parameter ablation.</b> (a) In-domain PhysicalAI-AV. (b) Zero-shot Argoverse 2.</figcaption>
+      </figure>
+      <p data-i18n="a.g.p2"><b>Resolution augmentation removes format sensitivity.</b> Without augmentation, ADE varies by 6 to 7 m across resolutions. With it, the spread stays under 0.15 m over six resolutions from 16:9 to 9:16.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig15.png" alt="ADE across resolutions and aspect ratios" loading="lazy" /></div>
+      </figure>
+      <p data-i18n="a.g.p3"><b>Same story in manipulation.</b> On RoboTwin 2.0 with a perturbed head camera, the baseline drops from 64.2% to 56.3%. The model without camera parameters falls from 66.7% to 38.3%.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig16.png" alt="Camera parameter ablation on RoboTwin 2.0" loading="lazy" /></div>
+      </figure>
+    </div>
+
+    <div class="tab-panel">
+      <p data-i18n="a.o.p1">Four variants are trained from scratch with identical data and schedules. The full RAW objective gives the lowest errors throughout. Cutting action gradients from the encoders ("detach decoder inputs") is the most damaging change, raising zero-shot driving ADE by 145%.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr data-i18n="a.o.head"><th>Training objective</th><th>Manip. ADE 5s (cm)</th><th>Manip. AOE 5s (rad)</th><th>Zero-shot ADE 5s (m)</th><th>Zero-shot FDE 5s (m)</th></tr></thead>
+          <tbody>
+            <tr class="ours"><td data-i18n="a.o.full">Full RAW</td><td>8.127</td><td>0.2278</td><td>6.426</td><td>13.403</td></tr>
+            <tr><td data-i18n="a.o.dyn">Detach dynamics inputs</td><td>8.260 (+1.6%)</td><td>0.2323 (+2.0%)</td><td>7.043 (+9.6%)</td><td>14.824 (+10.6%)</td></tr>
+            <tr><td data-i18n="a.o.e2e">End-to-end policy</td><td>8.259 (+1.6%)</td><td>0.2317 (+1.7%)</td><td>6.640 (+3.3%)</td><td>13.639 (+1.8%)</td></tr>
+            <tr><td data-i18n="a.o.dec">Detach decoder inputs</td><td>10.406 (+28.1%)</td><td>0.2714 (+19.2%)</td><td>15.769 (+145.4%)</td><td>31.062 (+131.7%)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig17.png" alt="Open-loop errors over the first 100k steps for four objectives" loading="lazy" /></div>
+        <figcaption data-i18n="a.fig17"><b>Objective Ablation</b> over the first 100k steps. Values in the table are medians over 50 checkpoints.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROBING ============ -->
+<section class="section" id="probing">
+  <div class="kicker" data-i18n="p.kicker">Inside the Latent</div>
+  <h2 data-i18n="p.title">What a Pixel-Free Representation Retains</h2>
+  <p data-i18n="p.p1">ORIGIN-0 never reconstructs pixels or sees depth or semantic labels. To see what its latent state holds, we freeze the model and train lightweight probes on top.</p>
+
+  <div data-tabs>
+    <div class="tabs">
+      <button class="tab active" data-i18n="p.tab1">Pixel Decoding</button>
+      <button class="tab" data-i18n="p.tab2">Depth Probing</button>
+      <button class="tab" data-i18n="p.tab3">Patch PCA</button>
+    </div>
+    <div class="tab-panel active">
+      <p data-i18n="p.px.p">Decoded frames keep what matters for driving: vehicles, pedestrians and cyclists, lane lines and crosswalks, and the position and color of traffic lights. Tree foliage, facade windows, sign text and license plates are smoothed away. Traffic lights that do not concern the ego vehicle, such as pedestrian signals, are suppressed too. This action-centric compression emerges from the objective alone.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig18.jpg" alt="Pixel decoding from frozen ORIGIN-0 representations" loading="lazy" /></div>
+        <figcaption data-i18n="p.fig18"><b>Pixel Decoding</b> on (a) nuPlan, (b) PhysicalAI-AV, (c) Waymo. Each pair is the ground truth (left) and the frame decoded from \(s_t\) (right).</figcaption>
+      </figure>
+    </div>
+    <div class="tab-panel">
+      <p data-i18n="p.dp.p">With 512 latent tokens, against 14,700 patch tokens for DINOv3, the ORIGIN-0 probe predicts current and future depth (t + 0.2 s, t + 0.8 s) about as well as DINOv3. The latent state encodes both scene geometry and how it will change as the wrist moves.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig19.jpg" alt="Depth probing of ORIGIN-0 versus DINOv3" loading="lazy" /></div>
+        <figcaption data-i18n="p.fig19"><b>Depth probing.</b> (a) Current-frame depth. (b, c) Future depth under different wrist motions.</figcaption>
+      </figure>
+    </div>
+    <div class="tab-panel">
+      <p data-i18n="p.pca.p">PCA of patch embeddings shows that ORIGIN-0 learns object contours and fine geometry from scratch, with sharper emphasis on boundaries than DINOv3.</p>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig20.jpg" alt="PCA of patch embeddings: object contours" loading="lazy" /></div>
+        <figcaption data-i18n="p.fig20"><b>Object contours</b> across approach, grasp and lift stages.</figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/figures/fig21.jpg" alt="PCA of patch embeddings: fine-grained geometry and texture" loading="lazy" /></div>
+        <figcaption data-i18n="p.fig21"><b>Fine-grained geometry and texture.</b></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============ REAL WORLD ============ -->
+<section class="section" id="real-world">
+  <div class="kicker" data-i18n="w.kicker">Real-World Deployment</div>
+  <h2 data-i18n="w.title">From Benchmarks to Real Hardware</h2>
+
+  <h3 data-i18n="w.nav.t">Navigation on Unitree Go2-W</h3>
+  <p data-i18n="w.nav.p">All compute runs on board (one RTX 5090). A panoramic camera is split into left, front and right views, and the goal is given as a point plus a map. Outdoors, the robot follows sidewalks, avoids parked e-bikes and pedestrians, and crosses at traffic lights. Indoors, it moves through desks, glass rooms and narrow corridors.</p>
+  <div class="reels">
+    <div class="tab-panel active">
+      <div class="reel"><video src="assets/videos/realnav.mp4" poster="assets/videos/realnav.jpg" muted playsinline loop controls preload="none"></video></div>
+      <p class="reel-cap" data-i18n="w.navvid"><b>Autonomous navigation on the Go2-W · outdoor and indoor.</b> Left, front and right views from the panoramic camera, with the route map in the top right during the outdoor run. Indoors, the robot roams the office freely. Clips are sped up 3× to 16×, as marked in the bottom-right corner.</p>
+    </div>
+  </div>
+
+  <h3 data-i18n="w.man.t">Zero-Shot Manipulation on AgileX PiPER</h3>
+  <p data-i18n="w.man.p">We deploy the pretrained model directly, with no data from this platform. The only input is a wrist fisheye camera, and the outputs are 6 joint angles plus a gripper command. It completes all three tasks: taking a bottle out of a basket, putting a tea bag in, and moving a folder from a rack to the basket.</p>
+
+  <div class="reels">
+    <div class="tab-panel active">
+      <div class="reel"><video src="assets/videos/realarm.mp4" poster="assets/videos/realarm.jpg" muted playsinline loop controls preload="none"></video></div>
+      <p class="reel-cap" data-i18n="w.vid"><b>Real-robot rollouts on the PiPER arm · 3 tasks.</b> Left: third-person view for illustration. Right: the wrist fisheye camera, the model's only input. The third-person clips are sped up slightly to stay aligned with the wrist camera recording.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ OUTLOOK ============ -->
+<section class="section" id="outlook">
+  <div class="kicker" data-i18n="o.kicker">Outlook</div>
+  <h2 data-i18n="o.title">ORIGIN-0 Is a Starting Point</h2>
+  <ul class="points">
+    <li data-i18n="o.1"><b>Scale further.</b> Grow the model beyond 1B and the data beyond 28,000 h, and tap the large pool of action-free real-world and internet video.</li>
+    <li data-i18n="o.2"><b>Add System-2.</b> Combine fast System-1 execution and latent imagination with reasoning and RL post-training for long-horizon, open-ended tasks.</li>
+    <li data-i18n="o.3"><b>More embodiments.</b> Extend unified control to dexterous hands, mobile manipulation and whole-body humanoids.</li>
+  </ul>
+</section>
+
+<!-- ============ CITATION ============ -->
+<section class="section" id="citation">
+  <div class="kicker" data-i18n="c.kicker">Citation</div>
+  <h2>BibTeX</h2>
+  <button class="btn copy" id="copy-bib" data-i18n="c.copy">Copy</button>
+<pre class="bibtex" id="bibtex">@techreport{origin0_2026,
+  title       = {ORIGIN-0: Embracing Action-Centric Physical AI Pretraining},
+  author      = {{ZYT AI Team}},
+  institution = {ZYT AI},
+  year        = {2026},
+  month       = {dec}
+}</pre>
+</section>
+
+</main>
+
+<footer data-i18n="footer">© 2026 ZYT AI Team · Contact: <a href="mailto:jacky.zhou@zyt.com">jacky.zhou@zyt.com</a></footer>
+
+<div class="lightbox" id="lightbox"><img alt="Enlarged figure" /></div>
+</body>
+</html>
