@@ -1,10 +1,23 @@
-# ORIGIN-0
+<div align="center">
 
-**Embracing Action-Centric Physical AI Pretraining**
+<h1>ORIGIN-0: Embracing Action-Centric<br>Physical AI Pretraining</h1>
 
-ZYT AI Team · Technical Report · December 2026
+<hr>
 
-[Project page](https://zyt-aim.github.io/ORIGIN-0/) · [Paper (PDF)](website/assets/ORIGIN-0.pdf) · Code (coming soon)
+<b>Technical Report · December 2026</b>
+
+<p>
+  <a href="https://arxiv.org/abs/2612.40796"><img src="https://img.shields.io/badge/arXiv-2612.40796-B31B1B?style=flat&logo=arxiv&logoColor=white" alt="arXiv"></a>
+  <a href="https://zyt-aim.github.io/ORIGIN-0/"><img src="https://img.shields.io/badge/Project-Page-2F6FDE?style=flat&logo=googlechrome&logoColor=white" alt="Project Page"></a>
+  <img src="https://img.shields.io/badge/Code-Coming%20Soon-6E7681?style=flat&logo=github&logoColor=white" alt="Code coming soon">
+  <a href="#citation"><img src="https://img.shields.io/badge/Citation-BibTeX-2E8B57?style=flat" alt="Citation BibTeX"></a>
+</p>
+
+<p><b>ZYT AI Team</b></p>
+
+<p>ZYT AI</p>
+
+</div>
 
 ORIGIN-0 is one 1B model for driving, navigation and manipulation. It is pretrained from scratch, in a single stage, without distillation, and uses no pretrained ViT, VLM or video model.
 
