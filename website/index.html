@@ -115,9 +115,9 @@
   <div class="stats">
     <div class="stat"><div class="num">8.22</div><div class="name"><span data-i18n="stat.wod.name">WOD-E2E RFS</span></div><div class="note" data-i18n="stat.wod.note">Open-loop planning on the test set; Spotlight 7.50</div></div>
     <div class="stat"><div class="num">85.2</div><div class="name"><span data-i18n="stat.alpa.name">AlpaSim score</span></div><div class="note" data-i18n="stat.alpa.note">Closed-loop driving, zero-shot; 80.5 straight from pretraining</div></div>
-    <div class="stat"><div class="num">73.69<small>%</small></div><div class="name"><span data-i18n="stat.rt.name">RoboTwin 2.0 avg SR</span></div><div class="note" data-i18n="stat.rt.note">Clean 85.76% / Random 61.62%, with 1.3B params</div></div>
+    <div class="stat"><div class="num">77.28<small>%</small></div><div class="name"><span data-i18n="stat.rt.name">RoboTwin 2.0 avg SR</span></div><div class="note" data-i18n="stat.rt.note">Clean 85.04% / Random 69.52%, with 1.3B params</div></div>
     <div class="stat"><div class="num">78.1<small>%</small></div><div class="name"><span data-i18n="stat.lp.name">LIBERO-Plus SR</span></div><div class="note" data-i18n="stat.lp.note">Zero-shot robustness on 10,030 perturbed tasks</div></div>
-    <div class="stat"><div class="num">21.75<small>%</small></div><div class="name"><span data-i18n="stat.rd.name">RoboDojo SR</span></div><div class="note" data-i18n="stat.rd.note">Score 27.07; Memory 48.44%</div></div>
+    <div class="stat"><div class="num">23.72<small>%</small></div><div class="name"><span data-i18n="stat.rd.name">RoboDojo SR</span></div><div class="note" data-i18n="stat.rd.note">Score 28.84; Memory 48.44%</div></div>
   </div>
 </section>
 
@@ -365,7 +365,7 @@
       <h4>RoboTwin 2.0</h4>
       <div class="metric" data-i18n="r.rt.m">Bimanual, 50 tasks · trained on clean demos only</div>
       <div class="chart" data-top="7"></div>
-      <p class="takeaway" data-i18n="r.rt.t">Best clean/random balance at 1.3B parameters. It beats the 8B UniWAM by 2.35 points, and has 37 tasks at ≥80% success on the clean set.</p>
+      <p class="takeaway" data-i18n="r.rt.t">77.28% average with 1.3B parameters, above the 5B+2B EWAM (77.12%) and the 16B ViGAR (74.51%). 37 tasks reach ≥80% success on the clean set.</p>
       <div class="full-table"></div>
     </div>
 
@@ -381,7 +381,7 @@
       <h4>RoboDojo</h4>
       <div class="metric" data-i18n="r.rd.m">42 tasks, 5 capability dimensions · success rate</div>
       <div class="chart" data-top="7"></div>
-      <p class="takeaway" data-i18n="r.rd.t">21.75% SR and a 27.07 score, close to GPT-6 Astra (22.48% / 28.97). Memory reaches 48.44% thanks to long-context modeling. Open-vocabulary tasks remain hard without a VLM.</p>
+      <p class="takeaway" data-i18n="r.rd.t">23.72% SR and a 28.84 score, matching GPT-6 Astra (22.48% / 28.97). Memory reaches 48.44% thanks to long-context modeling. Open-vocabulary tasks remain hard without a VLM.</p>
       <div class="full-table"></div>
     </div>
   </div>
@@ -393,7 +393,7 @@
     <div class="wall-tile wide">
       <div class="wall-label"><span class="wall-name">Waymo WOD-E2E</span><span class="wall-score t-drive">RFS 8.22</span></div>
       <div class="reel"><video src="assets/videos/waymo.mp4" poster="assets/videos/waymo.jpg" muted playsinline loop controls preload="metadata"></video></div>
-      <p class="reel-cap" data-i18n="v.waymo"><b>Open-loop planning on WOD-E2E · 15 scenes · 2 min.</b> Left turns, roadwork, cyclists, night, rain, fog and freeway traffic. The top view shows the 5 s trajectory predicted from three front cameras.</p>
+      <p class="reel-cap" data-i18n="v.waymo"><b>Open-loop planning on WOD-E2E · 11 scenes · 1.5 min.</b> Left turns, roadwork, crossing cyclists, a fallen motorcyclist, freeway debris, a pedestrian stepping into the lane and night driving. The top view shows the 5 s trajectory predicted from three front cameras.</p>
     </div>
     <div class="wall-tile wide">
       <div class="wall-label"><span class="wall-name">NVIDIA AlpaSim</span><span class="wall-score t-drive">Score 85.2</span></div>
@@ -401,7 +401,7 @@
       <p class="reel-cap" data-i18n="v.alpasim"><b>Zero-shot closed-loop driving in AlpaSim · 10 scenes · 2× speed.</b> Car following, interaction, route navigation, traffic lights and vulnerable road users. The model never saw AlpaSim data during training.</p>
     </div>
     <div class="wall-tile">
-      <div class="wall-label"><span class="wall-name">RoboTwin 2.0</span><span class="wall-score t-manip">SR 73.69%</span></div>
+      <div class="wall-label"><span class="wall-name">RoboTwin 2.0</span><span class="wall-score t-manip">SR 77.28%</span></div>
       <div class="reel"><video src="assets/videos/robotwin.mp4" poster="assets/videos/robotwin.jpg" muted playsinline loop controls preload="metadata"></video></div>
       <p class="reel-cap" data-i18n="v.robotwin"><b>Bimanual manipulation on RoboTwin 2.0 · 12 tasks × 3 episodes.</b> Every episode runs in the randomized setting with clutter, new textures and unseen instructions, although training used clean demos only.</p>
     </div>
@@ -411,7 +411,7 @@
       <p class="reel-cap" data-i18n="v.liberoplus"><b>Zero-shot robustness on LIBERO-Plus · 9 long-horizon tasks.</b> Changed lighting, textures, camera viewpoints and sensor noise, shown from the third-person and wrist cameras. The policy was fine-tuned only on standard LIBERO.</p>
     </div>
     <div class="wall-tile">
-      <div class="wall-label"><span class="wall-name">RoboDojo</span><span class="wall-score t-manip">SR 21.75%</span></div>
+      <div class="wall-label"><span class="wall-name">RoboDojo</span><span class="wall-score t-manip">SR 23.72%</span></div>
       <div class="reel"><video src="assets/videos/robodojo.mp4" poster="assets/videos/robodojo.jpg" muted playsinline loop controls preload="metadata"></video></div>
       <p class="reel-cap" data-i18n="v.robodojo"><b>RoboDojo · 8 tasks across four capability dimensions.</b> Generalization, precision, long-horizon and memory tasks, shown from the head camera and both wrist cameras with the language instruction below.</p>
     </div>

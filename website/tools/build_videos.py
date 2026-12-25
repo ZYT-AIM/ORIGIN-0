@@ -174,15 +174,21 @@ def poster(video, at, out):
 
 # ---------------------------------------------------------------- benchmarks
 def waymo(src):
-    picks = ["01_left_turn", "03_roadwork", "04_cyclists_crossing", "07_night_driving", "12_rainy_standstill",
-             "13_pedestrian_ahead", "14_stop_sign", "17_freeway_truck", "18_hillside_curve", "21_tracks_and_cones",
-             "24_on_one_wheel", "27_golden_gate", "28_street_party", "32_into_the_fog", "35_rain_on_the_lens"]
+    # 用户指定的场景与顺序
+    picks = ["01_left_turn", "03_roadwork", "04_cyclists_crossing", "25_bike_down", "29_freeway_debris",
+             "08_night_crossing", "11_following_traffic", "13_pedestrian_ahead", "21_tracks_and_cones",
+             "22_night_roadwork", "23_downtown_turn"]
     card = dict(kicker="ORIGIN-0 · Open-loop planning", title="Waymo WOD-E2E",
-                subtitle="Three front cameras in, 5 s trajectory out · day, night, rain and fog",
+                subtitle="Three front cameras in, 5 s trajectory out · roadwork, cyclists, pedestrians, day and night",
                 metric="RFS 8.22  ·  Spotlight 7.50")
     clips = []
-    for name in picks:
-        ov = blank(); watermark(ov)
+    for n, name in enumerate(picks, 1):
+        ov = blank(); d = ImageDraw.Draw(ov)
+        # 源视频左上角自带原始编号（如 25），用同色块盖住并按成片顺序重新编号
+        d.rounded_rectangle((26, 200, 97, 253), radius=8, fill=(24, 62, 66, 255))
+        fn = font("C:/Windows/Fonts/consolab.ttf", 32)
+        d.text((61.5, 226.5), f"{n:02d}", font=fn, fill=TEAL, anchor="mm")
+        watermark(ov)
         clips.append((src / "waymo视频" / f"{name}.mp4", ov, 1.0, "fit"))
     return card, clips
 
@@ -232,7 +238,7 @@ def robotwin(src):
              "19_stack_bowls_three", "20_place_cans_plasticbox"]
     card = dict(kicker="ORIGIN-0 · Bimanual manipulation", title="RoboTwin 2.0",
                 subtitle="Randomized scenes and unseen instructions · trained on clean demos only",
-                metric="Avg SR 73.69%  ·  Clean 85.76%  ·  Random 61.62%")
+                metric="Avg SR 77.28%  ·  Clean 85.04%  ·  Random 69.52%")
     clips = []
     for name in picks:
         ov = blank(); watermark(ov)
@@ -247,7 +253,7 @@ def robodojo(src):
              ("记忆", "cover_blocks", "MEMORY"), ("记忆", "press_by_number", "MEMORY")]
     card = dict(kicker="ORIGIN-0 · Bimanual manipulation", title="RoboDojo",
                 subtitle="Generalization · Precision · Long-horizon · Memory",
-                metric="SR 21.75%  ·  Score 27.07")
+                metric="SR 23.72%  ·  Score 28.84")
     clips = []
     for cat, task, tag in picks:
         ov = blank(); d = ImageDraw.Draw(ov)
