@@ -1,2 +1,102 @@
 # ORIGIN-0
-Embracing Action-Centric Physical AI Pretraining
+
+**Embracing Action-Centric Physical AI Pretraining**
+
+ZYT AI Team · Technical Report · December 2026
+
+[Project page](https://zyt-aim.github.io/ORIGIN-0/) · [Paper (PDF)](website/assets/ORIGIN-0.pdf) · Code (coming soon)
+
+ORIGIN-0 is one 1B model for driving, navigation and manipulation. It is pretrained from scratch, in a single stage, without distillation, and uses no pretrained ViT, VLM or video model.
+
+## Highlights
+
+- **One objective.** RAW Learning predicts the next latent state and the latent action, and decodes only the physical action. It never reconstructs a pixel. Representation learning, world modeling and policy pretraining become three self-supervised losses in one latent space, and the model can learn from action-free video.
+- **One backbone.** The World Transformer is ViT-free. 3D viewing rays (Plücker) and physical-time encodings place every input in one 4D space-time frame, so it reads any camera rig at any frame rate. 512 latent tokens summarize any input, and a generalist action interface drives any embodiment.
+- **One model for cars and robots.** A single pretrained model transfers to open- and closed-loop driving, bimanual manipulation and real robots. It is trained on ~28,000 h of driving, navigation and manipulation data.
+
+## Results
+
+The same ORIGIN-0 checkpoint is fine-tuned or evaluated directly on each benchmark.
+
+| Benchmark | Setting | Result |
+|---|---|---|
+| Waymo WOD-E2E | Open-loop planning, test set | RFS **8.22** (Spotlight 7.50) |
+| NVIDIA AlpaSim | Closed-loop driving, zero-shot | Score **85.2** after fine-tuning the action decoder only; 80.5 straight from pretraining |
+| RoboTwin 2.0 | Bimanual, 50 tasks, trained on clean demos only | Avg SR **77.28%** (Clean 85.04% / Random 69.52%), 1.3B params |
+| LIBERO-Plus | Zero-shot robustness, 10,030 perturbed tasks | SR **78.1%** |
+| RoboDojo | 42 tasks, 5 capability dimensions | SR **23.72%**, score 28.84, Memory 48.44% |
+
+Real-robot deployment, zero-shot on AgileX PiPER (wrist fisheye camera as the only input, no data from this platform) and navigation on Unitree Go2-W (all compute on board, one RTX 5090).
+
+## Method in brief
+
+ORIGIN-0 encodes the observation history into a latent state `s_t`. An inverse dynamics encoder infers a compact latent action `a_t` from `(s_t, s_{t+1})`. A variational bound gives three equally weighted terms:
+
+```
+L_RAW = L_action (decode u_t) + L_dynamics (predict s_{t+1}) + L_policy (predict a_t)
+```
+
+A stop-gradient on the two latent targets prevents representation collapse, with no EMA target network or extra regularizer.
+
+Five Transformer modules share one block design (width 1024, 12 layers each) and communicate only through the state latent (512 tokens) and the action latent (32 tokens):
+
+| Module | Output | Params | Used at inference |
+|---|---|---|---|
+| World Transformer | 512 × 1024 | 270M | Always |
+| Inverse Dynamics Encoder | 32 × 1024 | 200M | Training only |
+| Forward Dynamics Predictor | 512 × 1024 | 210M | Multi-chunk rollout |
+| Latent Action Predictor | 32 × 1024 | 210M | Always |
+| Flow-Matching Action Decoder | K × G × 10 | 430M | Always |
+| **Total (train / rollout / single-chunk)** | | **1.3B / 1.1B / 0.9B** | |
+
+## Data
+
+27,888 h from one protocol: driving 8,741 h, navigation 1,769 h, manipulation 17,378 h. Every trajectory is aligned in time, space and statistics, then passed through a three-stage curation pipeline (single-modal quality, cross-modal consistency, trajectory and segment selection). The full source list is in the paper and on the project page.
+
+## Repository layout
+
+```
+website/                  Project page (static HTML/CSS/JS, English and 中文)
+  index.html
+  css/  js/               Styles, scripts, and the EN/中文 text (js/i18n.js)
+  assets/
+    ORIGIN-0.pdf          Technical report
+    figures/              Figures rendered from the paper sources
+    videos/               Rollout reels for each benchmark and the real-robot demos
+  vendor/katex/           Math rendering, served locally
+  tools/                  Scripts used to build the figures and reels
+  review_server.py        Optional local server with a comment mode for reviewing the page
+.github/workflows/        Publishes website/ to GitHub Pages
+```
+
+## Run the project page locally
+
+The page is static. Any static server works:
+
+```bash
+cd website
+python -m http.server 8000
+# open http://localhost:8000/
+```
+
+Video seeking needs a server that supports HTTP Range requests. `python -m http.server` does not, so use `python review_server.py 8000` instead, or any web server such as nginx. Add `?lang=zh` to the URL to open the Chinese version.
+
+## Citation
+
+```bibtex
+@techreport{origin0_2026,
+  title       = {ORIGIN-0: Embracing Action-Centric Physical AI Pretraining},
+  author      = {{ZYT AI Team}},
+  institution = {ZYT AI},
+  year        = {2026},
+  month       = {dec}
+}
+```
+
+## Contact
+
+jacky.zhou@zyt.com
+
+## License
+
+See [LICENSE](LICENSE).
