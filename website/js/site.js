@@ -1,4 +1,4 @@
-// ORIGIN-0 project page script.
+﻿// ORIGIN-0 project page script.
 // Benchmark numbers below are copied from Tables 6-10 of UniPretrainer1223.pdf.
 
 const BENCH = {
@@ -87,6 +87,7 @@ const BENCH = {
       ["HWM-CogWAM", "WAM", "9.28 / 12.78", "14.58 / 20.54", "18.17 / 27.35", "7.00 / 8.18", "2.67 / 2.86", "10.34 / 14.34", null, 10.34],
       ["OpenWAM-α", "WAM", "14.84 / 20.71", "9.25 / 18.45", "25.33 / 34.93", "9.11 / 10.41", "1.08 / 1.41", "11.92 / 17.18", null, 11.92],
       ["MachEmbodied-U0", "WAM", "8.78 / 16.08", "16.67 / 24.20", "22.25 / 36.66", "6.67 / 8.16", "3.17 / 3.78", "11.51 / 17.78", null, 11.51],
+      ["GPT-6 Astra", "–", "30.50 / 33.36", "4.00 / 12.65", "8.25 / 21.45", "38.67 / 43.04", "31.00 / 34.36", "22.48 / 28.97", null, 22.48],
       ["ORIGIN-0", "Ours", "22.00 / 27.71", "21.67 / 26.68", "25.42 / 39.91", "48.44 / 48.73", "1.08 / 1.18", "23.72 / 28.84", "ours", 23.72],
     ],
     chartCol: 9, // hidden numeric column used only for the bar chart
