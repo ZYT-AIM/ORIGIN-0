@@ -15,8 +15,6 @@
 
 <p><b>ZYT AI Team</b></p>
 
-<p>ZYT AI</p>
-
 </div>
 
 ORIGIN-0 is one 1B model for driving, navigation and manipulation. It is pretrained from scratch, in a single stage, without distillation, and uses no pretrained ViT, VLM or video model.
