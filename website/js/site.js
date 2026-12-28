@@ -141,7 +141,7 @@ function renderBars(el, b) {
   el.appendChild(bars);
   if (typeCol > 0) {
     const lg = make("div", "legend");
-    [["VLA", "#3a4266"], ["WAM", "#3d4f6e"], ["ORIGIN-0", "linear-gradient(90deg,#8b7cff,#5ec8ff)"]].forEach(([n, c]) => {
+    [["VLA", "#39453f"], ["WAM", "#52665d"], ["ORIGIN-0", "linear-gradient(90deg,#01564e,#7beeb5)"]].forEach(([n, c]) => {
       const s = make("span", null, n);
       const i = make("i");
       i.style.background = c;

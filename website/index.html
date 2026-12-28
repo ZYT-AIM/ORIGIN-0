@@ -10,13 +10,14 @@
   <script defer src="vendor/katex/contrib/auto-render.min.js"></script>
   <link rel="stylesheet" href="css/site.css" />
   <script defer src="js/i18n.js"></script>
+  <script defer src="js/origin-logo.js"></script>
   <script defer src="js/site.js"></script>
 </head>
 <body>
 
 <nav class="nav">
   <div class="nav-inner">
-    <a class="brand" href="#top">ORIGIN<span>-0</span></a>
+    <a class="brand" href="#top"><img class="brand-mark" src="assets/brand/origin-logo-poster.png" alt="" aria-hidden="true" />ORIGIN<span>-0</span></a>
     <div class="nav-links">
       <a href="#overview" data-i18n="nav.overview">Overview</a>
       <a href="#method" data-i18n="nav.method">Method</a>
@@ -43,15 +44,22 @@
     <video class="hero-bg" src="assets/videos/hero.mp4" poster="assets/videos/hero.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="hero-shade"></div>
     <div class="hero-tag" aria-hidden="true"></div>
-    <div class="hero-content">
-      <div class="eyebrow" data-i18n="hero.eyebrow">ZYT AI Team · Technical Report · December 2026</div>
-      <h1><span class="grad">ORIGIN-0</span></h1>
-      <p class="subtitle" data-i18n="hero.subtitle">Embracing Action-Centric Physical AI Pretraining</p>
-      <div class="meta" data-i18n="hero.meta">One 1B model for driving, navigation and manipulation, pretrained from scratch, in a single stage, without distillation.</div>
-      <div class="links">
-        <a class="btn primary" href="assets/ORIGIN-0.pdf" target="_blank" rel="noopener" data-i18n="hero.paper">Paper (PDF)</a>
-        <a class="btn disabled" href="#" data-i18n="hero.code">Code (coming soon)</a>
-        <a class="btn" href="#results" data-i18n="hero.bench">Benchmarks</a>
+    <div class="hero-lockup">
+      <div class="hero-content">
+        <div class="eyebrow" data-i18n="hero.eyebrow">ZYT AI Team · Technical Report · December 2026</div>
+        <h1><span class="grad">ORIGIN-0</span></h1>
+        <p class="subtitle" data-i18n="hero.subtitle">Embracing Action-Centric Physical AI Pretraining</p>
+        <div class="meta" data-i18n="hero.meta">One 1B model for driving, navigation and manipulation, pretrained from scratch, in a single stage, without distillation.</div>
+        <div class="links">
+          <a class="btn primary" href="assets/ORIGIN-0.pdf" target="_blank" rel="noopener" data-i18n="hero.paper">Paper (PDF)</a>
+          <a class="btn disabled" href="#" data-i18n="hero.code">Code (coming soon)</a>
+          <a class="btn" href="#results" data-i18n="hero.bench">Benchmarks</a>
+        </div>
+      </div>
+      <div class="hero-emblem" role="img" aria-label="Animated ORIGIN-0 latent loop mark">
+        <video class="origin-logo-media" autoplay muted loop playsinline preload="auto" poster="assets/brand/origin-logo-poster.png" aria-hidden="true">
+          <source src="assets/brand/origin-logo.webm" type="video/webm" />
+        </video>
       </div>
     </div>
   </div>
@@ -236,14 +244,14 @@
   <p data-i18n="d.p1">Pretraining from scratch needs large, temporally synchronized and spatially consistent episodes from many embodiments. The data engine collects them from driving logs, teleoperation, simulation and internet video, aligns every source to one timeline and one coordinate convention, and filters them through a three-stage curation pipeline.</p>
 
   <div class="stack" aria-label="Corpus composition by domain">
-    <div style="width:31.3%;background:#5ec8ff" data-i18n="d.driving">Driving</div>
-    <div style="width:6.3%;background:#5fd3a0"></div>
-    <div style="width:62.3%;background:#8b7cff" data-i18n="d.manip">Manipulation</div>
+    <div style="width:31.3%;background:#01564e" data-i18n="d.driving">Driving</div>
+    <div style="width:6.3%;background:#22b58b"></div>
+    <div style="width:62.3%;background:#7beeb5" data-i18n="d.manip">Manipulation</div>
   </div>
   <div class="stack-legend">
-    <span><i style="background:#5ec8ff"></i><span data-i18n="d.l1">Driving 8,741 h</span></span>
-    <span><i style="background:#5fd3a0"></i><span data-i18n="d.l2">Navigation 1,769 h</span></span>
-    <span><i style="background:#8b7cff"></i><span data-i18n="d.l3">Manipulation 17,378 h</span></span>
+    <span><i style="background:#01564e"></i><span data-i18n="d.l1">Driving 8,741 h</span></span>
+    <span><i style="background:#22b58b"></i><span data-i18n="d.l2">Navigation 1,769 h</span></span>
+    <span><i style="background:#7beeb5"></i><span data-i18n="d.l3">Manipulation 17,378 h</span></span>
   </div>
 
   <h3 data-i18n="d.c.title">Collection: Three Domains, from Roads to Tabletops</h3>
