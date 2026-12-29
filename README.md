@@ -161,12 +161,11 @@ Clean/seen and Randomized/unseen each cover 50 tasks × 100 valid episodes with 
 ## Citation
 
 ```bibtex
-@techreport{origin0_2026,
-  title       = {ORIGIN-0: Embracing Action-Centric Physical AI Pretraining},
-  author      = {{ZYT AI Team}},
-  institution = {ZYT AI},
-  year        = {2026},
-  month       = {dec}
+@article{origin0,
+  title={ORIGIN-0: Embracing Action-Centric Physical AI Pretraining},
+  author={{ZYT AI Team}},
+  journal={arXiv preprint arXiv:2612.40796},
+  year={2026}
 }
 ```
 
