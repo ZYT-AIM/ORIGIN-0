@@ -1,0 +1,88 @@
+# Cotrain pretraining inference architecture. Same modules as robotwin_clean; tables cover driving ids too.
+action_decoder:
+  action_dim: 10
+  decoder_pose_dim: 10
+  decouple_head: true
+  dim: 1024
+  dropout: 0.0
+  eps: 1.0e-06
+  ffn_bias: true
+  ffn_ratio: 4
+  head_dim: 64
+  num_action_decoder_layers: 12
+  num_action_targets: 5
+  num_heads: 16
+  num_inference_steps: 10
+  num_target_embeddings: 11
+  prediction_type: x0
+  proj_bias: true
+  qk_norm: true
+  qkv_bias: true
+  target_action_dim: 10
+  time_schedule: shift
+  time_shift: 5.0
+  use_decoder_pose_encoding: true
+  use_state_cross_attn: true
+  x0_min_denom: 0.1
+  zero_init_action_input: true
+latent_action_predictor:
+  dropout: 0.0
+  eps: 1.0e-06
+  ffn_bias: true
+  ffn_ratio: 4
+  head_dim: 64
+  hidden_dim: 1024
+  min_scale: 1.0
+  num_action_tokens: 32
+  num_heads: 16
+  num_latent_action_predictor_layers: 12
+  proj_bias: true
+  qk_norm: true
+  qkv_bias: true
+  state_token_dim: 1024
+  predict_scale: true
+  enable_latent_action_predictor_time_encoding: true
+observation_encoder:
+  dropout: 0.0
+  eps: 1.0e-06
+  ffn_bias: true
+  ffn_ratio: 4
+  goal_point_encoder_config:
+    eps: 1.0e-06
+    hidden_dim: 1024
+    in_dim: 4
+    log_x0: 1.0
+    mid_dim: 256
+    num_freqs: 8
+    r_gate: 0.05
+    t_rope_theta: 10000.0
+  head_dim: 64
+  hidden_dim: 1024
+  in_channels: 3
+  max_time_positions: 4096
+  num_heads: 16
+  num_spacetime_encoder_layers: 12
+  num_state_tokens: 512
+  num_view_embeddings: 6
+  out_channels: 1024
+  patch_size:
+  - 16
+  - 16
+  plucker_encoder_config:
+    eps: 1.0e-06
+    fixed_inject_norm: 19.2
+    hidden_dim: 1024
+    patch_size:
+    - 16
+    - 16
+  proj_bias: true
+  proprio_encoder_config:
+    encoder_pose_dim: 10
+    hidden_dim: 1024
+    num_encoder_pose_target_embeddings: 11
+    num_encoder_pose_targets: 5
+  qk_norm: true
+  qkv_bias: true
+  text_dim: 4096
+  theta_base: 10000.0
+  use_temporal_attn_frame_mask: true

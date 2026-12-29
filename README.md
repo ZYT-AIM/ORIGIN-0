@@ -9,7 +9,7 @@
 <p>
   <a href="https://arxiv.org/abs/2612.40796"><img src="https://img.shields.io/badge/arXiv-2612.40796-B31B1B?style=flat&logo=arxiv&logoColor=white" alt="arXiv"></a>
   <a href="https://zyt-aim.github.io/ORIGIN-0/"><img src="https://img.shields.io/badge/Project-Page-2F6FDE?style=flat&logo=googlechrome&logoColor=white" alt="Project Page"></a>
-  <img src="https://img.shields.io/badge/Code-Coming%20Soon-6E7681?style=flat&logo=github&logoColor=white" alt="Code coming soon">
+  <a href="#inference-assets"><img src="https://img.shields.io/badge/Code-ORIGIN__0-2F6FDE?style=flat&logo=github&logoColor=white" alt="ORIGIN_0 inference"></a>
   <a href="#citation"><img src="https://img.shields.io/badge/Citation-BibTeX-2E8B57?style=flat" alt="Citation BibTeX"></a>
 </p>
 
@@ -67,6 +67,9 @@ Five Transformer modules share one block design (width 1024, 12 layers each) and
 ## Repository layout
 
 ```
+src/origin_0/             Inference runtime and asset installer
+policy/ORIGIN_0/          XPolicyLab adapter
+scripts/robotwin/         RoboTwin launchers and task list
 website/                  Project page (static HTML/CSS/JS, English and 中文)
   index.html
   css/  js/               Styles, scripts, and the EN/中文 text (js/i18n.js)
@@ -91,6 +94,69 @@ python -m http.server 8000
 ```
 
 Video seeking needs a server that supports HTTP Range requests. `python -m http.server` does not, so use `python review_server.py 8000` instead, or any web server such as nginx. Add `?lang=zh` to the URL to open the Chinese version.
+
+### Install & Download
+
+#### Inference assets
+
+From the repository root, use a dedicated Python 3.12 Conda environment with PyTorch 2.8 and allow 16.7 GB for the assets.
+
+```bash
+python -m pip install -r requirements.txt
+export ORIGIN_0_ASSETS="$PWD/assets"
+origin-download
+```
+
+By default, `origin-download` fetches both checkpoints, calibration files and statistics from [ZYT-AI/ORIGIN-0](https://huggingface.co/ZYT-AI/ORIGIN-0/tree/13c9c1d0f0297b627563c0590bee55908af4d345) and the UMT5 encoder and tokenizer from [Wan-AI](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/tree/921dbaf3f1674a56f47e83fb80a34bac8a8f203e). It checks [all ten files](src/origin_0/assets.sha256) against their SHA-256 hashes.
+
+Use `origin-download --offline` to verify installed files or `origin-download --archive /path/to/Robotwin_posttrain.zip` to supply a local policy ZIP.
+
+### Inference
+
+Select a checkpoint for both single-frame inference and the [RoboTwin benchmark](#robotwin).
+
+| `ORIGIN_0_VARIANT` | Installed checkpoint |
+|---|---|
+| `robotwin_clean` (default) | `assets/robotwin/inference/Robotwin_posttrain.pt` · post-trained on RoboTwin |
+| `cotrain_pretrain_robotwin` | `assets/shared/pretrained/Cotrain_pretrain.pt` · co-trained on manipulation and driving |
+
+Run a [sample observation](scripts/robotwin/example_observation.py) without a simulator. Use a BF16-capable GPU or replace `--device cuda` with `--device cpu`.
+
+```bash
+export ORIGIN_0_VARIANT=robotwin_clean
+# export ORIGIN_0_VARIANT=cotrain_pretrain_robotwin
+python scripts/robotwin/example_observation.py > observation.json
+origin-infer observation.json --device cuda > actions.json
+```
+
+Each prediction returns 15 dual-arm actions. For streaming, reset the [policy](src/origin_0/inference.py) at the start of each episode, observe at 15 Hz and predict every 15 steps.
+
+### Benchmark
+
+#### RoboTwin
+
+From the policy environment, install the [XPolicyLab adapter](policy/ORIGIN_0). The installer fetches the pinned RoboTwin and XPolicyLab checkouts if missing. Use a fresh checkout when upgrading.
+
+```bash
+export ROBOTWIN_ROOT="$PWD/../RoboTwin"
+bash scripts/robotwin/install_adapter.sh
+```
+
+Complete the [simulator setup](https://github.com/RoboTwin-Platform/RoboTwin/tree/11702113eb0ef07d57222e2de88770d020b925c5) in a separate environment, including assets and rendering. Return to the policy environment and set your simulator name and GPU indices. The single-task example uses GPU 0 for both the policy and the simulator.
+
+```bash
+export POLICY_ENV="$CONDA_PREFIX" SIM_ENV=RoboTwin GPU_LIST=0,1
+bash scripts/robotwin/eval_task.sh adjust_bottle demo_clean 1 0 0 "$POLICY_ENV" "$SIM_ENV"
+```
+
+Check the schedule with `--dry-run`, then run both domains with the [selected checkpoint](#inference).
+
+```bash
+bash scripts/robotwin/eval.sh --dry-run
+bash scripts/robotwin/eval.sh
+```
+
+Clean/seen and Randomized/unseen each cover 50 tasks × 100 valid episodes with expert filtering and 15 Hz end-effector control. Read each task’s `_result.txt` under `$ROBOTWIN_ROOT/eval_result/`. The scores at the top of this page come from the technical report.
 
 ## Citation
 
