@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "origin-0"
+version = "1.4.2"
+description = "ORIGIN-0 RoboTwin inference"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.6", "numpy>=1.26", "scipy>=1.11", "PyYAML>=6", "tokenizers==0.21.4", "rich"]
+
+[project.scripts]
+origin-download = "origin_0.download:main"
+origin-infer = "origin_0.inference:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+origin_0 = ["configs/*.yaml", "assets.sha256"]
