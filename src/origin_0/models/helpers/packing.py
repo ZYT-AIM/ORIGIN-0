@@ -1,7 +1,26 @@
 """Original-index layouts shared by frame, interval and action computation."""
 
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import torch
 from torch.nn import functional as F
+
+
+_varlen_kernel = ContextVar("varlen_kernel", default=None)
+
+
+@contextmanager
+def packed_flash_attention():
+    try:
+        from flash_attn import flash_attn_varlen_func
+    except ImportError as exc:
+        raise RuntimeError("LIBERO-Plus CUDA inference requires FlashAttention 2") from exc
+    token = _varlen_kernel.set(flash_attn_varlen_func)
+    try:
+        yield
+    finally:
+        _varlen_kernel.reset(token)
 
 
 class Segments:
@@ -26,6 +45,10 @@ class Segments:
 
 def attention(q, k, v, query, keys, *, causal=False, dropout=0.0, masks=None):
     """Same projected tokens; dispatch only the attention kernel."""
+    kernel = _varlen_kernel.get()
+    if kernel is not None and masks is None and q.is_cuda and q.dtype in (torch.float16, torch.bfloat16):
+        return kernel(q, k, v, query.cu, keys.cu, query.maximum, keys.maximum,
+                      dropout_p=dropout, causal=causal, deterministic=False)
     result = []
     qi = ki = i = 0
     while i < len(query.lengths):

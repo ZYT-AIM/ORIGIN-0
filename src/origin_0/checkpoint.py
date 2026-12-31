@@ -5,7 +5,8 @@ from pathlib import Path
 
 import torch
 
-from .asset_layout import DEFAULT, COTRAIN, COTRAIN_ROBODOJO, PRETRAIN_VARIANTS, ROBODOJO, WEIGHTS
+from .asset_layout import (DEFAULT, COTRAIN, COTRAIN_ROBODOJO, LIBERO_PLUS,
+                           PRETRAIN_VARIANTS, ROBODOJO, WEIGHTS)
 from .models.policy import MODULES, ORIGIN_0
 
 DIGESTS = {
@@ -13,6 +14,7 @@ DIGESTS = {
     COTRAIN: "63840eb5820be614c8c2fc3939686f5d9a2666b41e1e2d35bc889b4c98f1be41",
     COTRAIN_ROBODOJO: "63840eb5820be614c8c2fc3939686f5d9a2666b41e1e2d35bc889b4c98f1be41",
     ROBODOJO: "d7a051c3fb04624214d87ca8a173c6cc6587ea656e41a7e0a09d48ca7cb5f8db",
+    LIBERO_PLUS: "a0728cf37e755e761cde4d81254a5859cd7f959061e91651a115153fd393f549",
 }
 CONTRACT = {
     "time_unit": "seconds", "temporal_phase_hz": 60,
@@ -24,7 +26,7 @@ CONTRACT = {
 COTRAIN_CONTRACT = {**CONTRACT, "num_target_embeddings": 11}
 CONTRACTS = {
     DEFAULT: CONTRACT, COTRAIN: COTRAIN_CONTRACT,
-    COTRAIN_ROBODOJO: COTRAIN_CONTRACT, ROBODOJO: CONTRACT,
+    COTRAIN_ROBODOJO: COTRAIN_CONTRACT, ROBODOJO: CONTRACT, LIBERO_PLUS: CONTRACT,
 }
 ROBODOJO_STEP = 50000
 
@@ -88,6 +90,25 @@ def load_robodojo(assets, device):
         raise ValueError("Incompatible RoboDojo checkpoint model contract")
     with torch.random.fork_rng(devices=[]):
         model = ORIGIN_0(ROBODOJO)
+    for name in MODULES:
+        layer = getattr(model, name)
+        validate_state(layer, weights[name], name)
+        layer.load_state_dict(weights[name], strict=True, assign=True)
+    return model.eval().requires_grad_(False).to(device)
+
+
+def load_libero_plus(root, device):
+    weights = checked_file(Path(root) / WEIGHTS[LIBERO_PLUS], DIGESTS[LIBERO_PLUS])
+    required = MODULES.keys() | {"latent_state_predictor", "inverse_latent_action_encoder",
+                                "torch_dtype", "model_contract", "action_decoder_type", "step"}
+    if not isinstance(weights, dict) or weights.keys() != required:
+        raise ValueError("Invalid LIBERO-Plus checkpoint structure")
+    if weights["torch_dtype"] != "torch.bfloat16" or weights["action_decoder_type"] != "flow_matching":
+        raise ValueError("Incompatible LIBERO-Plus checkpoint metadata")
+    if weights["model_contract"] != CONTRACTS[LIBERO_PLUS]:
+        raise ValueError("Incompatible LIBERO-Plus checkpoint model contract")
+    with torch.random.fork_rng(devices=[]):
+        model = ORIGIN_0(LIBERO_PLUS)
     for name in MODULES:
         layer = getattr(model, name)
         validate_state(layer, weights[name], name)

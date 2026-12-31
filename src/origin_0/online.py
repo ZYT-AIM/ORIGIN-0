@@ -51,8 +51,9 @@ def load_encoder(root, device):
 class OnlineText:
     """Encode unseen prompts once per service, retaining at most 32 CPU entries."""
 
-    def __init__(self, root, device):
+    def __init__(self, root, device, *, batch_size=1):
         self.device = torch.device(device)
+        self.batch_size = batch_size
         self.tokenizer = load_tokenizer(root)
         self.model = load_encoder(root, self.device)
         self._cached = lru_cache(maxsize=32)(self._encode_one)
@@ -66,7 +67,7 @@ class OnlineText:
         return context, mask
 
     def _encode_one(self, prompt):
-        context, mask = self.encode_prompts([prompt])
+        context, mask = self.encode_prompts([prompt] * self.batch_size)
         return policy_text(context[0], mask[0])
 
     def read(self, instruction):
