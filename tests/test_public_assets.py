@@ -37,35 +37,39 @@ class PublicAssets(unittest.TestCase):
         self.pin.start()
         self.addCleanup(self.pin.stop)
 
-    def test_default_cli_downloads_both_hugging_face_releases(self):
-        keys = [key for key, _ in dl.entries(dl.HERE / "assets.sha256", "online")]
-        origin = "https://huggingface.co/ZYT-AI/ORIGIN-0/resolve/13c9c1d0f0297b627563c0590bee55908af4d345"
-        wan = "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/resolve/921dbaf3f1674a56f47e83fb80a34bac8a8f203e"
-        urls = {}
-        for key in keys:
-            url = (wan + "/" + key.removeprefix("shared/umt5/") if key.startswith("shared/umt5/")
-                   else origin + "/" + key)
-            urls[url] = key.encode()
-        self.assertEqual(sum(url.startswith(origin) for url in urls), 8)
-        self.assertEqual(sum(url.startswith(wan) for url in urls), 2)
+    def test_robotwin_group_downloads_policy_and_umt5(self):
+        keys = [self.policy, self.encoder, self.tokenizer]
+        mirror = self.base / "mirror"
+        for key, data in self.data.items():
+            if key in keys:
+                path = mirror / key
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
         (self.base / "assets.sha256").write_text("".join(
-            f"{sha(key.encode())}  {key}\n" for key in keys
+            f"{sha(self.data[key])}  {key}\n" for key in keys
         ))
         with (patch.dict(os.environ, {"ORIGIN_0_ASSETS": str(self.root)}, clear=True),
-              patch("sys.argv", ["origin-download"]),
-              patch.object(dl, "HERE", self.base),
-              patch.object(dl, "ARCHIVE", str(self.archive)),
-              patch.object(dl, "urlopen", side_effect=lambda url, timeout: io.BytesIO(urls[url])) as get):
+              patch("sys.argv", ["origin-download", "--group", "robotwin",
+                                  "--source", str(mirror)]),
+              patch.object(dl, "HERE", self.base)):
             dl.main()
-            self.assertCountEqual([c.args[0] for c in get.call_args_list], urls.keys())
-            for key in keys:
-                self.assertEqual((self.root / key).read_bytes(), key.encode())
-            get.reset_mock()
-            dl.main()
-            get.assert_not_called()
-            (self.root / self.cotrain).unlink()
-            dl.main()
-            get.assert_called_once_with(origin + "/" + self.cotrain, timeout=120)
+        for key in keys:
+            self.assertEqual((self.root / key).read_bytes(), self.data[key])
+        self.assertFalse((self.root / self.cotrain).exists())
+
+    def test_group_selects_its_asset_group(self):
+        with (patch.dict(os.environ, {}, clear=True),
+              patch.object(dl, "prepare", return_value=0),
+              patch.object(dl, "entries", return_value=[("robotwin/inference/file", "0" * 64)]) as entries):
+            for group in ("umt5", "pretrain", "robotwin", "robodojo"):
+                with patch("sys.argv", ["origin-download", "--group", group]):
+                    dl.main()
+                self.assertEqual(entries.call_args.args[1], group)
+
+    def test_group_is_required(self):
+        with patch("sys.argv", ["origin-download"]):
+            with self.assertRaises(SystemExit):
+                dl.main()
 
     def test_default_offline_missing_policy_never_connects(self):
         with (patch.dict(os.environ, clear=True), patch.object(dl, "urlopen") as get,

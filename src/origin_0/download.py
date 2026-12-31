@@ -13,11 +13,11 @@ import zipfile
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-from .asset_layout import BENCHMARK, PRETRAINED, UMT5, inference_dir
+from .asset_layout import BENCHMARK, PRETRAINED, ROBODOJO, UMT5, inference_dir
 
 ORIGIN_ASSETS = (
     "https://huggingface.co/ZYT-AI/ORIGIN-0/resolve/"
-    "13c9c1d0f0297b627563c0590bee55908af4d345"
+    "fe34de8e3547d4fc5094533eaa8fd3bd6e9bd6d6"
 )
 WAN_UMT5 = (
     "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/resolve/"
@@ -26,11 +26,17 @@ WAN_UMT5 = (
 ARCHIVE = "Robotwin_posttrain.zip"
 ARCHIVE_SHA256 = "389eafd2b22648e156ceb1d8ff672d6d62b6b0e9aa47499869d4c7db8e628406"
 HERE = Path(__file__).resolve().parent
-ARCHIVE_PREFIXES = (inference_dir() + "/", PRETRAINED + "/")
-ONLINE = ARCHIVE_PREFIXES + (UMT5 + "/",)
+ROBOTWIN_PREFIX = inference_dir(BENCHMARK) + "/"
+PRETRAIN_PREFIX = PRETRAINED + "/"
+UMT5_PREFIX = UMT5 + "/"
+ROBODOJO_PREFIX = inference_dir(ROBODOJO) + "/"
+ARCHIVE_PREFIXES = (ROBOTWIN_PREFIX, PRETRAIN_PREFIX)
+ALLOWED = (ROBOTWIN_PREFIX, PRETRAIN_PREFIX, UMT5_PREFIX, ROBODOJO_PREFIX)
 GROUPS = {
-    "online": ONLINE,
-    "umt5": (UMT5 + "/",),
+    "robotwin": (ROBOTWIN_PREFIX, UMT5_PREFIX),
+    "pretrain": (PRETRAIN_PREFIX, UMT5_PREFIX),
+    "robodojo": (ROBODOJO_PREFIX, UMT5_PREFIX),
+    "umt5": (UMT5_PREFIX,),
 }
 
 
@@ -49,6 +55,14 @@ def entries(manifest, group):
     if not selected:
         raise ValueError("No assets in selected group")
     return selected
+
+
+def policy_archive_keys(manifest):
+    keys = []
+    for group in ("robotwin", "pretrain"):
+        keys.extend(key for key, _ in entries(manifest, group)
+                    if key.startswith(ARCHIVE_PREFIXES))
+    return keys
 
 
 class HTTPSRedirect(HTTPRedirectHandler):
@@ -72,13 +86,31 @@ def check_url(url):
         raise ValueError("Use an HTTPS URL without credentials or query parameters")
 
 
+def source_keys(key):
+    keys = [key]
+    if key.startswith(ROBODOJO_PREFIX):
+        keys.append(key[len(ROBODOJO_PREFIX):])
+    return keys
+
+
 def open_source(source, key):
     if source.startswith("https://"):
         check_url(source)
-        return urlopen(source.rstrip("/") + "/" + quote(key), timeout=120)
+        last_error = None
+        for candidate in source_keys(key):
+            try:
+                return urlopen(source.rstrip("/") + "/" + quote(candidate), timeout=120)
+            except Exception as exc:
+                last_error = exc
+        raise last_error
     if "://" in source:
         raise ValueError("Use a local mirror or HTTPS")
-    return (Path(source) / key).open("rb")
+    root = Path(source)
+    for candidate in source_keys(key):
+        path = root / candidate
+        if path.is_file():
+            return path.open("rb")
+    raise FileNotFoundError(f"Missing source file for {key}")
 
 
 def digest(stream, dst=None):
@@ -97,7 +129,7 @@ class TextSource:
 
 @contextmanager
 def policy_archive(location, keys):
-    """Verify the entire package before streaming whitelisted files into the installer."""
+    """Verify a policy package before streaming whitelisted files into the installer."""
     remote = "://" in location
     if remote:
         check_url(location)
@@ -111,8 +143,10 @@ def policy_archive(location, keys):
             raise ValueError(f"Wrong SHA-256 for {ARCHIVE}")
         f.seek(0)
         with zipfile.ZipFile(f) as archive:
-            expected = {"assets/" + key for key in keys}
-            if len(archive.infolist()) != len(expected) or set(archive.namelist()) != expected:
+            allowed = {"assets/" + key for key in keys}
+            names = set(archive.namelist())
+            if (len(archive.infolist()) != len(names) or not names
+                    or not names.issubset(allowed)):
                 raise ValueError("Unexpected RoboTwin archive contents")
             yield archive
 
@@ -165,7 +199,7 @@ def install(root, entry, source=None):
 def prepare(root, files, *, source=None, archive=None, umt5_source=None,
             offline=False, workers=4):
     """Verify existing files first. An explicit full mirror takes precedence over defaults."""
-    if any(not key.startswith(ONLINE) for key, _ in files):
+    if any(not key.startswith(ALLOWED) for key, _ in files):
         raise ValueError("Unexpected asset outside the inference manifest")
     pending = []
     existing = []
@@ -196,10 +230,13 @@ def prepare(root, files, *, source=None, archive=None, umt5_source=None,
                 raise FileNotFoundError("Offline mode requires a local RoboTwin ZIP")
             if "://" not in location and not Path(location).expanduser().is_file():
                 raise FileNotFoundError(f"Archive not found: {location}")
-            keys = [k for k, _ in files if k.startswith(ARCHIVE_PREFIXES)]
-            with policy_archive(location, keys) as package:
+            with policy_archive(location, policy_archive_keys(HERE / "assets.sha256")) as package:
+                package_names = set(package.namelist())
                 for entry in policy:
-                    total += install(root, entry, package)
+                    if "assets/" + entry[0] in package_names:
+                        total += install(root, entry, package)
+                    else:
+                        total += fetch(entry)
         else:
             total += sum(pool.map(fetch, policy))
         return total + sum(pool.map(fetch, other))
@@ -212,15 +249,14 @@ def main():
     sources.add_argument("--archive", help=f"Local path or direct HTTPS URL for {ARCHIVE}")
     parser.add_argument("--umt5-source", help="Local directory or HTTPS base containing the UMT5 files")
     parser.add_argument("--offline", action="store_true", help="Use only local files and local sources")
-    parser.add_argument("--group", choices=GROUPS)
-    parser.add_argument("--benchmark", choices=[BENCHMARK])
+    parser.add_argument("--group", choices=GROUPS, required=True)
     parser.add_argument("--stage", choices=["inference"])
     parser.add_argument("--workers", type=int, choices=range(1, 17), default=4)
     args = parser.parse_args()
     try:
-        group = args.group or "online"
-        if args.archive and group != "online":
-            parser.error("--archive is for online RoboTwin inference")
+        group = args.group
+        if args.archive and group not in ("robotwin", "pretrain"):
+            parser.error("--archive is for the robotwin or pretrain groups")
         files = entries(HERE / "assets.sha256", group)
         root = Path(os.environ.get("ORIGIN_0_ASSETS") or "assets").expanduser().absolute()
         offline = args.offline or os.getenv("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes", "on")

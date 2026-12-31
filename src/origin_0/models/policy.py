@@ -23,9 +23,15 @@ class ORIGIN_0(nn.Module):
 
     def __init__(self, variant="robotwin_clean"):
         super().__init__()
-        if variant not in {"robotwin_clean", "cotrain_pretrain_robotwin"}:
+        configs = {
+            "robotwin_clean": "robotwin_clean",
+            "cotrain_pretrain_robotwin": "cotrain_pretrain_robotwin",
+            "cotrain_pretrain_robodojo": "cotrain_pretrain_robotwin",
+            "robodojo": "robodojo",
+        }
+        if variant not in configs:
             raise ValueError(f"Unknown inference variant: {variant!r}")
-        path = files("origin_0") / "configs" / f"{variant}.yaml"
+        path = files("origin_0") / "configs" / f"{configs[variant]}.yaml"
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
         if config.keys() != MODULES.keys():
             raise ValueError("Unexpected policy architecture")
