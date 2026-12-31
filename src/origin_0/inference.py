@@ -9,12 +9,13 @@ import numpy as np
 import torch
 
 from .asset_layout import (BENCHMARK, BENCHMARKS, COTRAIN, COTRAIN_ROBODOJO, DEFAULT,
-                           PRETRAIN_STATS, ROBODOJO, WEIGHTS, UMT5, inference_dir)
+                           LIBERO_PLUS, PRETRAIN_STATS, ROBODOJO, WEIGHTS, UMT5, inference_dir)
 from .cache import TextCache
-from .checkpoint import load_policy, load_robodojo
-from .conditioning import (pretrain_robotwin_endpoints, read_pretrain_robodojo_stats,
-                           read_quantile_stats, read_stats)
+from .checkpoint import load_libero_plus, load_policy, load_robodojo
+from .conditioning import (pretrain_robotwin_endpoints, read_libero_plus_stats,
+                           read_pretrain_robodojo_stats, read_quantile_stats, read_stats)
 from .geometry import load_x5_embodiment, verified_mount
+from .libero_plus import LiberoPlusEpisode
 from .online import OnlineText
 from .runtime import Episode, RobodojoEpisode
 
@@ -31,7 +32,8 @@ class Policy:
         self.reset()
 
     @classmethod
-    def from_pretrained(cls, assets=None, *, device="cpu", benchmark=BENCHMARK, variant=DEFAULT):
+    def from_pretrained(cls, assets=None, *, device="cpu", benchmark=BENCHMARK, variant=DEFAULT,
+                        text_cache_dir=None):
         root = Path(assets or os.environ.get("ORIGIN_0_ASSETS", "assets")).expanduser()
         release = root / inference_dir(benchmark)
         device = torch.device(device)
@@ -39,6 +41,16 @@ class Policy:
             raise ValueError("Use cpu or cuda")
         if device.type == "cuda" and not torch.cuda.is_bf16_supported():
             raise ValueError("BF16 CUDA device required")
+        if benchmark == LIBERO_PLUS:
+            if variant not in (DEFAULT, LIBERO_PLUS):
+                raise ValueError("LIBERO-Plus inference uses libero_plus")
+            endpoints = read_libero_plus_stats(release / "stats")
+            network = load_libero_plus(root, device)
+            cache = (TextCache([text_cache_dir]) if text_cache_dir
+                     else OnlineText(root / UMT5, device, batch_size=2))
+            return cls(network, cache, endpoints, None, device, LIBERO_PLUS, LIBERO_PLUS)
+        if text_cache_dir is not None:
+            raise ValueError("A custom text cache is only supported for LIBERO-Plus")
         if benchmark == ROBODOJO:
             if variant in (DEFAULT, ROBODOJO):
                 variant = ROBODOJO
@@ -66,7 +78,12 @@ class Policy:
         return cls(network, cache, endpoints, mount, device, variant, BENCHMARK)
 
     def reset(self):
-        if self.benchmark == ROBODOJO:
+        if self.benchmark == LIBERO_PLUS:
+            if hasattr(self, "episode"):
+                self.episode.reset()
+            else:
+                self.episode = LiberoPlusEpisode()
+        elif self.benchmark == ROBODOJO:
             self.episode = RobodojoEpisode(self.mount)
         else:
             self.episode = Episode(self.mount)
@@ -75,7 +92,7 @@ class Policy:
         self.episode.observe(observation)
 
     def predict(self):
-        if self.benchmark == ROBODOJO:
+        if self.benchmark in (ROBODOJO, LIBERO_PLUS):
             low, high = self.endpoints
             return self.episode.predict(self.network, self.cache, low, high, self.device)
         return self.episode.predict(self.network, self.cache, self.endpoints, self.device)
@@ -88,6 +105,7 @@ def main():
     parser.add_argument("--benchmark", choices=BENCHMARKS, default=BENCHMARK)
     parser.add_argument("--variant", choices=WEIGHTS, default=os.environ.get("ORIGIN_0_VARIANT", DEFAULT))
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--text-cache-dir", type=Path)
     args = parser.parse_args()
     obs = json.loads(args.observation.read_text(encoding="utf8"))
     for camera in obs["vision"].values():
@@ -96,8 +114,8 @@ def main():
             if rgb.dtype.kind not in "iu" or rgb.min() < 0 or rgb.max() > 255:
                 raise ValueError("Expected RGB bytes")
             camera["color"] = rgb.astype(np.uint8)
-    policy = Policy.from_pretrained(args.assets, device=args.device,
-                                    benchmark=args.benchmark, variant=args.variant)
+    policy = Policy.from_pretrained(args.assets, device=args.device, benchmark=args.benchmark,
+                                    variant=args.variant, text_cache_dir=args.text_cache_dir)
     policy.observe(obs)
     print(json.dumps(policy.predict(), default=lambda x: x.tolist(), allow_nan=False))
 

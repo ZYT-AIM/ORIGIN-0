@@ -1,8 +1,5 @@
 from typing import NamedTuple
 
-from XPolicyLab.utils.action_chunks import validate_action_batch, validate_action_chunk
-
-
 class _ValidationView(NamedTuple):
     robot_action_dim_info: dict
     action_type: str | None
@@ -31,6 +28,8 @@ def _robodojo(task_env):
 
 
 def _eval_one_episode_sparse(task_env, model_client):
+    from XPolicyLab.utils.action_chunks import validate_action_chunk
+
     model_client.call(func_name="reset")
     view = _validation_view(task_env)
     while not task_env.is_episode_end():
@@ -46,6 +45,8 @@ def _eval_one_episode_sparse(task_env, model_client):
 
 
 def _eval_one_episode_batch_sparse(task_env, model_client):
+    from XPolicyLab.utils.action_chunks import validate_action_batch
+
     model_client.call(func_name="reset")
     view = _validation_view(task_env)
     while not task_env.is_episode_end():
@@ -71,13 +72,20 @@ def eval_one_episode(TASK_ENV, model_client):
     if _robodojo(TASK_ENV):
         return _eval_one_episode_sparse(TASK_ENV, model_client)
 
+    libero = (getattr(TASK_ENV, "bench_name", "LIBERO-Plus") == "LIBERO-Plus"
+              and getattr(TASK_ENV, "action_type", None) == "eef"
+              and getattr(TASK_ENV, "control_freq", None) == 20)
+    if not libero:
+        from XPolicyLab.utils.action_chunks import validate_action_chunk
+
     model_client.call(func_name="reset")
 
     while not TASK_ENV.is_episode_end():
         obs = TASK_ENV.get_obs()
         model_client.call(func_name="update_obs", obs=obs)
         actions = model_client.call(func_name="get_action")
-        validate_action_chunk(actions, TASK_ENV)
+        if not libero:
+            validate_action_chunk(actions, TASK_ENV)
 
         for action_idx, action in enumerate(actions):
             TASK_ENV.take_action(action)
@@ -89,6 +97,8 @@ def eval_one_episode(TASK_ENV, model_client):
             model_client.call(func_name="update_obs", obs=obs)
 
 def eval_one_episode_batch(TASK_ENV, model_client):
+    from XPolicyLab.utils.action_chunks import validate_action_batch
+
     if _robodojo(TASK_ENV):
         return _eval_one_episode_batch_sparse(TASK_ENV, model_client)
 

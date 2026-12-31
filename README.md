@@ -116,6 +116,7 @@ The groups are:
 robotwin  = robotwin/inference + shared/umt5
 pretrain  = shared/pretrained + shared/umt5
 robodojo  = robodojo/inference + shared/umt5
+libero_plus = libero/inference + shared/umt5
 umt5      = shared/umt5
 ```
 
@@ -135,6 +136,13 @@ Until that tree is published on Hugging Face, install a missing copy from a loca
 origin-download --group robodojo --source /path/to/mirror
 ```
 
+The `libero_plus` group installs [Libero_posttrain.pt](https://huggingface.co/ZYT-AI/ORIGIN-0/blob/main/libero/inference/Libero_posttrain.pt), EEF quantile statistics, and the shared UMT5 files.
+
+```bash
+origin-download --group libero_plus
+origin-download --offline --group libero_plus
+```
+
 ### Inference
 
 Select a checkpoint for single-frame inference and the matching benchmark.
@@ -145,6 +153,7 @@ Select a checkpoint for single-frame inference and the matching benchmark.
 | `cotrain_pretrain_robotwin` | `assets/shared/pretrained/Cotrain_pretrain.pt` · co-trained on manipulation and driving |
 | `robodojo` (RoboDojo default) | `assets/robodojo/inference/Robodojo_posttrain.pt` · post-trained on RoboDojo |
 | `cotrain_pretrain_robodojo` | `assets/shared/pretrained/Cotrain_pretrain.pt` · co-trained on manipulation and driving |
+| `libero_plus` (LIBERO-Plus default) | `assets/libero/inference/Libero_posttrain.pt` |
 
 RoboTwin post-training uses the Clean z-score statistics. Both co-trained variants use `assets/shared/pretrained/stats/eef/{left,right}.json`. RoboDojo post-training uses the packaged RoboDojo quantile statistics.
 
@@ -169,6 +178,15 @@ origin-infer observation.json --benchmark robodojo --device cuda > actions.json
 ```
 
 Reset at the start of each episode, observe at 25 Hz and predict every 25 steps. Co-trained RoboDojo inference also needs the `pretrain` group and the RoboDojo embodiment plus text caches.
+
+LIBERO-Plus CLI inference uses shared UMT5 and returns 20 single-arm end-effector actions. For CUDA inference, use FlashAttention 2 built for your PyTorch and CUDA versions.
+
+```bash
+python scripts/libero_plus/example_observation.py > observation.json
+origin-infer observation.json --benchmark libero_plus --variant libero_plus --device cuda > actions.json
+```
+
+For streaming, reset at the start of each episode, observe at 20 Hz, and predict once per second.
 
 ### Benchmark
 
@@ -221,6 +239,19 @@ bash scripts/robodojo/eval.sh
 ```
 
 The catalog covers 42 tasks plus the 12 generalization `_random` layouts, for seeds 0, 1 and 2. `--eval-num native` uses 25 episodes on each generalization layout and 50 on the others. Read each task’s `_result.json` under `$ROBODOJO_ROOT/eval_result/`. The scores at the top of this page come from the technical report.
+
+#### LIBERO-Plus
+
+Set up the policy and simulator environments as described in the [LIBERO-Plus setup guide](scripts/libero_plus/README.md). Install the adapter, run one task, or evaluate the full benchmark:
+
+```bash
+bash scripts/libero_plus/install_adapter.sh
+bash scripts/libero_plus/eval_task.sh libero_goal 612 --output "$PWD/libero-plus-task"
+bash scripts/libero_plus/eval.sh --dry-run
+bash scripts/libero_plus/eval.sh --output "$PWD/libero-plus-full"
+```
+
+The benchmark runs one trial per task across 10,030 tasks. Read the seven-category mean success rate in `summary.json`.
 
 ## Citation
 

@@ -90,12 +90,13 @@ class FlowMatchingActionDecoder(ActionDecoder):
         return (out.float() - x.float()) / denom
 
     @staticmethod
-    def _initial_x(shape, device, cont):
-        return torch.where(cont, torch.zeros(shape, device=device, dtype=torch.float32), 0.0)
+    def _initial_x(shape, device, cont, sample_noise=False):
+        init = torch.randn if sample_noise else torch.zeros
+        return torch.where(cont, init(shape, device=device, dtype=torch.float32), 0.0)
 
     def forward(self, action_tokens, action_step_timestamps, decoder_pose=None, decoder_pose_valid=None,
                 target_ids=None, state_tokens=None, query_valid=None, layout=None,
-                dim_valid=None, num_inference_steps=None) -> Dict[str, torch.Tensor]:
+                dim_valid=None, num_inference_steps=None, sample_noise=False) -> Dict[str, torch.Tensor]:
         ctx = self._prepare(action_tokens, action_step_timestamps, decoder_pose, decoder_pose_valid,
                             target_ids, state_tokens, query_valid, layout)
         I, K = ctx['intervals'], ctx['output_steps']
@@ -103,7 +104,7 @@ class FlowMatchingActionDecoder(ActionDecoder):
         device = action_tokens.device
         cont = torch.ones(I, K, G, D, dtype=torch.bool, device=device) if dim_valid is None else \
             dim_valid.to(device=device, dtype=torch.bool).expand(I, K, G, D).clone()
-        x = self._initial_x((I, K, G, D), device, cont)
+        x = self._initial_x((I, K, G, D), device, cont, sample_noise)
         grid = self._inference_grid(num_inference_steps or self.num_inference_steps, device)
         for s in range(len(grid) - 1):
             ft = grid[s].expand(I)
