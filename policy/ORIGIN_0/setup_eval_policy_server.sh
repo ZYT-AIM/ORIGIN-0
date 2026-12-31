@@ -17,7 +17,11 @@ XPL_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 UTILS_DIR="${XPL_ROOT}/utils"
 
 policy_name="$(basename "${SCRIPT_DIR}")"
-yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy.yml"
+if [[ "$bench_name" == RoboDojo ]]; then
+    yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy_robodojo.yml"
+else
+    yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy.yml"
+fi
 
 echo "[SERVER] policy=${policy_name}, task=${task_name}, policy_server_port=${policy_server_port}"
 
@@ -30,7 +34,11 @@ else
 fi
 device="${ORIGIN_0_DEVICE:-cuda}"
 if [[ "$device" == cpu ]]; then policy_gpu_id=""; fi
-source "$SCRIPT_DIR/variant.sh"
+if [[ "$bench_name" == RoboDojo ]]; then
+    source "$SCRIPT_DIR/robodojo_variant.sh"
+else
+    source "$SCRIPT_DIR/variant.sh"
+fi
 [[ "$ckpt_name" == "$ORIGIN_0_VARIANT" ]] || { echo "Conflicting checkpoint label" >&2; exit 2; }
 extra=("device=$device" "variant=$ORIGIN_0_VARIANT")
 export PYTHONPATH="$XPL_ROOT/..${PYTHONPATH:+:$PYTHONPATH}"

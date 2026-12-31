@@ -21,13 +21,14 @@ UTILS_DIR="${XPL_ROOT}/utils"
 SERVER_SCRIPT="${SCRIPT_DIR}/setup_eval_policy_server.sh"
 CLIENT_SCRIPT="${SCRIPT_DIR}/setup_eval_env_client.sh"
 
-[[ "$bench_name/$env_cfg_type/$action_type" == RoboTwin/aloha_agilex/ee ]] || {
-    echo "Expected RoboTwin aloha_agilex ee" >&2; exit 2
-}
+case "$bench_name/$env_cfg_type/$action_type" in
+    RoboTwin/aloha_agilex/ee|RoboDojo/arx_x5/ee) ;;
+    *) echo "Expected RoboTwin aloha_agilex ee or RoboDojo arx_x5 ee" >&2; exit 2 ;;
+esac
 policy_server_port=$(bash "${UTILS_DIR}/get_free_port.sh")
 policy_server_ip="localhost"
 
-additional_info="ckpt_name=${ckpt_name},action_type=${action_type}"
+additional_info="ckpt_name=${ckpt_name},action_type=${action_type},bench_name=${bench_name}"
 
 cleanup() {
     if [[ -n "${SERVER_PID:-}" ]]; then

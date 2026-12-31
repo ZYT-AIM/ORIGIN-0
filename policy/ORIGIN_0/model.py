@@ -1,4 +1,4 @@
-"""WebSocket policy boundary for dual-arm Aloha-AgileX EEF control."""
+"""WebSocket policy boundary for dual-arm EEF control."""
 
 from copy import copy
 import os
@@ -9,15 +9,18 @@ import torch
 
 from XPolicyLab.model_template import ModelTemplate
 from XPolicyLab.utils.action_chunks import validate_action_chunk
-from XPolicyLab.utils.process_data import get_action_dim, get_robot_action_dim_info
+from XPolicyLab.utils.process_data import get_action_dim, get_robot_action_dim_info, unpack_robot_state
 
 from origin_0.audit import start_audit
-from origin_0.checkpoint import load_policy
-from origin_0.asset_layout import DEFAULT, WEIGHTS
-from origin_0.conditioning import read_stats
+from origin_0.checkpoint import load_policy, load_robodojo
+from origin_0.asset_layout import (COTRAIN, COTRAIN_ROBODOJO, DEFAULT, PRETRAIN_STATS,
+                                   ROBODOJO, WEIGHTS)
+from origin_0.cache import TextCache
+from origin_0.conditioning import (pretrain_robotwin_endpoints, read_pretrain_robodojo_stats,
+                                   read_quantile_stats, read_stats)
 from origin_0.online import AuditedText, OnlineText
-from origin_0.geometry import verified_mount
-from origin_0.runtime import Episode, HZ, HORIZON
+from origin_0.geometry import load_x5_embodiment, verified_mount
+from origin_0.runtime import Episode, RobodojoEpisode, HZ, HORIZON, ROBODOJO_HZ, ROBODOJO_CHUNK
 
 POLICY_DIR = Path(__file__).resolve().parent
 
@@ -42,8 +45,12 @@ class Model(ModelTemplate):
         self.model_cfg = dict(model_cfg)
         self.action_type = model_cfg["action_type"]
         env = model_cfg["env_cfg_type"]
+        self.bench_name = model_cfg.get("bench_name")
+        if self.bench_name == "RoboDojo":
+            self._init_robodojo(model_cfg, env)
+            return
         if (env != "aloha_agilex" or self.action_type != "ee"
-                or model_cfg.get("bench_name") != "RoboTwin"
+                or self.bench_name != "RoboTwin"
                 or model_cfg.get("control_hz") != HZ or model_cfg.get("replan_steps") != HORIZON):
             raise ValueError("Expected RoboTwin aloha_agilex / ee at 15 Hz with 15 actions")
         self.robot_action_dim_info = get_robot_action_dim_info(env)
@@ -58,14 +65,20 @@ class Model(ModelTemplate):
             raise RuntimeError("BF16 CUDA device required")
         directory = model_cfg.get("embodiment_dir")
         self.mount = verified_mount(_asset(directory)) if directory else None
-        stats = read_stats(_asset(model_cfg["stats_dir"]))
-        self.endpoints = np.stack([stats["eef/left"], stats["eef/right"]], axis=1)
         self.variant = model_cfg.get("variant", DEFAULT)
+        if self.variant not in (DEFAULT, COTRAIN):
+            raise ValueError("RoboTwin requires robotwin_clean or cotrain_pretrain_robotwin")
+        assets = _asset(model_cfg["assets_dir"])
+        if self.variant == COTRAIN:
+            self.endpoints = pretrain_robotwin_endpoints(assets / PRETRAIN_STATS)
+        else:
+            stats = read_stats(_asset(model_cfg["stats_dir"]))
+            self.endpoints = np.stack([stats["eef/left"], stats["eef/right"]], axis=1)
         if model_cfg.get("checkpoint_path") or model_cfg.get("bundle_dir"):
             raise ValueError("Use the published variant instead of an external checkpoint")
         if model_cfg.get("ckpt_name") not in (None, self.variant):
             raise ValueError("Checkpoint label disagrees with the inference variant")
-        self.policy = load_policy(_asset(model_cfg["assets_dir"]), self.device, self.variant)
+        self.policy = load_policy(assets, self.device, self.variant)
         print(f"Loaded {self.variant} from {WEIGHTS[self.variant]}", flush=True)
         self.cache = OnlineText(_asset(model_cfg["umt5_root"]), self.device)
         self.reset()
@@ -73,7 +86,51 @@ class Model(ModelTemplate):
         if self._audit is not None:
             self.cache = AuditedText(self.cache, self._audit)
 
+    def _init_robodojo(self, model_cfg, env):
+        if (env != "arx_x5" or self.action_type != "ee"
+                or model_cfg.get("control_hz") != ROBODOJO_HZ
+                or model_cfg.get("replan_steps") != ROBODOJO_CHUNK):
+            raise ValueError("Expected RoboDojo arx_x5 / ee at 25 Hz with 25 actions")
+        if model_cfg.get("text_mode", "cache") != "cache":
+            raise ValueError("RoboDojo requires text_mode=cache")
+        self.robot_action_dim_info = get_robot_action_dim_info(env)
+        self.action_dim = get_action_dim(env, self.action_type)
+        self.device = torch.device(model_cfg.get("device", "cuda"))
+        if self.device.type not in ("cpu", "cuda"):
+            raise ValueError("Unsupported device")
+        if self.device.type == "cuda" and not torch.cuda.is_bf16_supported():
+            raise RuntimeError("BF16 CUDA device required")
+        if model_cfg.get("checkpoint_path") or model_cfg.get("bundle_dir"):
+            raise ValueError("Use the published variant instead of an external checkpoint")
+        self.variant = model_cfg.get("variant", ROBODOJO)
+        if self.variant not in (ROBODOJO, COTRAIN_ROBODOJO):
+            raise ValueError("RoboDojo requires robodojo or cotrain_pretrain_robodojo")
+        if model_cfg.get("ckpt_name") not in (None, self.variant):
+            raise ValueError("Checkpoint label disagrees with the inference variant")
+        assets = _asset(model_cfg["assets_dir"])
+        self.calib = load_x5_embodiment(_asset(model_cfg["embodiment_dir"]))
+        if self.variant == COTRAIN_ROBODOJO:
+            self.low, self.high = read_pretrain_robodojo_stats(assets / PRETRAIN_STATS)
+        else:
+            self.low, self.high = read_quantile_stats(_asset(model_cfg["stats_dir"]))
+        roots = model_cfg.get("text_cache_dirs")
+        if isinstance(roots, str):
+            roots = roots.split(os.pathsep)
+        if not isinstance(roots, (list, tuple)) or not roots:
+            raise ValueError("Expected ordered text cache directories")
+        self.cache = TextCache([_asset(d) for d in roots])
+        if self.variant == COTRAIN_ROBODOJO:
+            self.policy = load_policy(assets, self.device, self.variant)
+        else:
+            self.policy = load_robodojo(assets, self.device)
+        print(f"Loaded {self.variant} from {WEIGHTS[self.variant]}", flush=True)
+        self.reset()
+        self._audit = None
+
     def prepare_case(self, case_meta=None):
+        if self.bench_name == "RoboDojo":
+            return {"policy": "ORIGIN_0", "bench_name": "RoboDojo", "variant": self.variant,
+                    "action_type": "ee", "control_hz": ROBODOJO_HZ, "replan_steps": ROBODOJO_CHUNK}
         if self._audit is not None:
             self._audit.record("prepare_case", case_meta)
         return {"policy": "ORIGIN_0", "variant": self.variant, "action_type": "ee",
@@ -103,11 +160,15 @@ class Model(ModelTemplate):
                    for o in obs_list]
         if not indices or len(set(indices)) != len(indices):
             raise ValueError("Expected unique environment IDs")
-        # Commit a batch only after every environment passes validation.
         pending = {}
         for i, obs in zip(indices, obs_list):
-            episode = copy(self.episodes[i]) if i in self.episodes else Episode(self.mount)
-            episode.frames = episode.frames.copy()
+            if i in self.episodes:
+                episode = copy(self.episodes[i])
+            elif self.bench_name == "RoboDojo":
+                episode = RobodojoEpisode(self.calib)
+            else:
+                episode = Episode(self.mount)
+            episode.frames = list(episode.frames) if self.bench_name == "RoboDojo" else episode.frames.copy()
             episode.observe(obs)
             pending[i] = episode
         self.episodes.update(pending)
@@ -135,7 +196,14 @@ class Model(ModelTemplate):
         result = []
         pending = {i: copy(self.episodes[i]) for i in ids}
         for episode in pending.values():
-            chunk = episode.predict(self.policy, self.cache, self.endpoints, self.device)
+            if self.bench_name == "RoboDojo":
+                episode.frames = list(episode.frames)
+                packed = episode.predict(self.policy, self.cache, self.low, self.high, self.device)
+                if len(packed) != ROBODOJO_CHUNK:
+                    raise ValueError("Decoded RoboDojo action chunk length does not match replan_steps")
+                chunk = unpack_robot_state(packed, "ee", self.robot_action_dim_info)
+            else:
+                chunk = episode.predict(self.policy, self.cache, self.endpoints, self.device)
             validate_action_chunk(chunk, self)
             result.append(chunk)
         self.episodes.update(pending)

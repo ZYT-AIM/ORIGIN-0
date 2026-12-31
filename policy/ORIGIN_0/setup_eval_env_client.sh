@@ -19,8 +19,13 @@ BENCH_ROOT="$(cd "${XPL_ROOT}/.." && pwd)"
 UTILS_DIR="${XPL_ROOT}/utils"
 
 policy_name="$(basename "${SCRIPT_DIR}")"
-yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy.yml"
+if [[ "$bench_name" == RoboDojo ]]; then
+    yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy_robodojo.yml"
+else
+    yaml_file="${XPL_ROOT}/policy/${policy_name}/deploy.yml"
+fi
 
+if [[ "$bench_name" == RoboTwin ]]; then
 # RoboTwin merges additional_info last. Reject contradictory CLI settings.
 if [[ -n "${ROBOTWIN_EVAL_ARGS_FILE:-}" ]]; then
     mapfile -t args < "$ROBOTWIN_EVAL_ARGS_FILE"
@@ -45,6 +50,12 @@ if get_action_dim(sys.argv[1], "ee") != 16:
 PY
 )
 additional_info+=",frequency=15,num_workers=1,action_type=ee"
+elif [[ "$bench_name/$env_cfg_type/$action_type" == RoboDojo/arx_x5/ee ]]; then
+    additional_info+=",action_type=ee,bench_name=RoboDojo"
+else
+    echo "Expected RoboTwin aloha_agilex ee or RoboDojo arx_x5 ee" >&2
+    exit 2
+fi
 
 echo "[CLIENT] policy=${policy_name}, task=${task_name}, server=${policy_server_ip}:${policy_server_port}"
 
