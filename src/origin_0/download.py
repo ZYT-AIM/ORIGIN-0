@@ -13,12 +13,13 @@ import zipfile
 from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
-from .asset_layout import BENCHMARK, PRETRAINED, ROBODOJO, UMT5, inference_dir
+from .asset_layout import BENCHMARK, LIBERO_PLUS, PRETRAINED, ROBODOJO, UMT5, inference_dir
 
 ORIGIN_ASSETS = (
     "https://huggingface.co/ZYT-AI/ORIGIN-0/resolve/"
     "fe34de8e3547d4fc5094533eaa8fd3bd6e9bd6d6"
 )
+LIBERO_PLUS_ASSETS = "https://huggingface.co/ZYT-AI/ORIGIN-0/resolve/main"
 WAN_UMT5 = (
     "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/resolve/"
     "921dbaf3f1674a56f47e83fb80a34bac8a8f203e"
@@ -30,12 +31,14 @@ ROBOTWIN_PREFIX = inference_dir(BENCHMARK) + "/"
 PRETRAIN_PREFIX = PRETRAINED + "/"
 UMT5_PREFIX = UMT5 + "/"
 ROBODOJO_PREFIX = inference_dir(ROBODOJO) + "/"
+LIBERO_PLUS_PREFIX = inference_dir(LIBERO_PLUS) + "/"
 ARCHIVE_PREFIXES = (ROBOTWIN_PREFIX, PRETRAIN_PREFIX)
-ALLOWED = (ROBOTWIN_PREFIX, PRETRAIN_PREFIX, UMT5_PREFIX, ROBODOJO_PREFIX)
+ALLOWED = (ROBOTWIN_PREFIX, PRETRAIN_PREFIX, UMT5_PREFIX, ROBODOJO_PREFIX, LIBERO_PLUS_PREFIX)
 GROUPS = {
     "robotwin": (ROBOTWIN_PREFIX, UMT5_PREFIX),
     "pretrain": (PRETRAIN_PREFIX, UMT5_PREFIX),
     "robodojo": (ROBODOJO_PREFIX, UMT5_PREFIX),
+    LIBERO_PLUS: (LIBERO_PLUS_PREFIX, UMT5_PREFIX),
     "umt5": (UMT5_PREFIX,),
 }
 
@@ -214,8 +217,9 @@ def prepare(root, files, *, source=None, archive=None, umt5_source=None,
             return total
 
         def fetch(entry):
-            origin = source or ORIGIN_ASSETS
-            if entry[0].startswith(UMT5 + "/") and (umt5_source or not source):
+            origin = source or (LIBERO_PLUS_ASSETS if entry[0].startswith(LIBERO_PLUS_PREFIX)
+                                else ORIGIN_ASSETS)
+            if entry[0].startswith(UMT5_PREFIX) and (umt5_source or not source):
                 origin = TextSource(umt5_source or WAN_UMT5)
             location = origin.root if isinstance(origin, TextSource) else origin
             if offline and location and "://" in location:

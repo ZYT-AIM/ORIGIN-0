@@ -1,0 +1,12 @@
+torch==2.8.0
+numpy==1.26.4
+scipy==1.15.3
+PyYAML==6.0.2
+tokenizers==0.21.4
+rich==14.2.0
+opencv-python==4.11.0.86
+h5py==3.16.0
+websockets==16.0
+pydantic==2.12.4
+msgpack==1.1.2
+msgpack-numpy==0.4.8

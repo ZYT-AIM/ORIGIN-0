@@ -8,13 +8,14 @@ import numpy as np
 import torch
 
 from XPolicyLab.model_template import ModelTemplate
-from XPolicyLab.utils.action_chunks import validate_action_chunk
 from XPolicyLab.utils.process_data import get_action_dim, get_robot_action_dim_info, unpack_robot_state
 
 from origin_0.audit import start_audit
 from origin_0.checkpoint import load_policy, load_robodojo
-from origin_0.asset_layout import (COTRAIN, COTRAIN_ROBODOJO, DEFAULT, PRETRAIN_STATS,
-                                   ROBODOJO, WEIGHTS)
+from origin_0.asset_layout import (COTRAIN, COTRAIN_ROBODOJO, DEFAULT, LIBERO_PLUS,
+                                   PRETRAIN_STATS, ROBODOJO, WEIGHTS)
+from origin_0.inference import Policy
+from origin_0.libero_plus import HZ as LIBERO_HZ, HORIZON as LIBERO_HORIZON
 from origin_0.cache import TextCache
 from origin_0.conditioning import (pretrain_robotwin_endpoints, read_pretrain_robodojo_stats,
                                    read_quantile_stats, read_stats)
@@ -46,6 +47,9 @@ class Model(ModelTemplate):
         self.action_type = model_cfg["action_type"]
         env = model_cfg["env_cfg_type"]
         self.bench_name = model_cfg.get("bench_name")
+        if self.bench_name == "LIBERO-Plus":
+            self._init_libero_plus(model_cfg, env)
+            return
         if self.bench_name == "RoboDojo":
             self._init_robodojo(model_cfg, env)
             return
@@ -85,6 +89,23 @@ class Model(ModelTemplate):
         self._audit = start_audit(self)
         if self._audit is not None:
             self.cache = AuditedText(self.cache, self._audit)
+
+    def _init_libero_plus(self, model_cfg, env):
+        if (env != "franka_libero" or self.action_type != "ee"
+                or model_cfg.get("control_hz") != LIBERO_HZ
+                or model_cfg.get("replan_steps") != LIBERO_HORIZON
+                or model_cfg.get("eval_batch")):
+            raise ValueError("Expected serial LIBERO-Plus Franka end-effector control at 20 Hz")
+        if (model_cfg.get("variant", LIBERO_PLUS) != LIBERO_PLUS
+                or model_cfg.get("ckpt_name") not in (None, LIBERO_PLUS)
+                or model_cfg.get("checkpoint_path") or model_cfg.get("bundle_dir")):
+            raise ValueError("Use the published libero_plus variant")
+        assets = _asset(model_cfg["assets_dir"])
+        text_root = model_cfg.get("text_cache_dir")
+        self.libero = Policy.from_pretrained(assets, device=model_cfg["device"], benchmark=LIBERO_PLUS,
+                                            text_cache_dir=_asset(text_root) if text_root else None)
+        self.case_task = None
+        self.case_instruction = None
 
     def _init_robodojo(self, model_cfg, env):
         if (env != "arx_x5" or self.action_type != "ee"
@@ -128,6 +149,19 @@ class Model(ModelTemplate):
         self._audit = None
 
     def prepare_case(self, case_meta=None):
+        if self.bench_name == "LIBERO-Plus":
+            case = case_meta or {}
+            task = case["suite"], case["task_id"]
+            if case.get("control_freq", LIBERO_HZ) != LIBERO_HZ:
+                raise ValueError("Expected LIBERO-Plus observations at 20 Hz")
+            if task != self.case_task:
+                self.libero.episode.new_task()
+                self.case_task = task
+            self.case_instruction = case.get("instruction")
+            return {"policy": "ORIGIN_0", "variant": LIBERO_PLUS, "action_type": "ee",
+                    "checkpoint": WEIGHTS[LIBERO_PLUS], "replan_seconds": 1.0,
+                    "history_offsets": [-80, -60, -40, -20, 0], "history_capture_mode": "new",
+                    "binarize_gripper": True, "time_unit": "seconds", "action_format": "pose_delta_9d"}
         if self.bench_name == "RoboDojo":
             return {"policy": "ORIGIN_0", "bench_name": "RoboDojo", "variant": self.variant,
                     "action_type": "ee", "control_hz": ROBODOJO_HZ, "replan_steps": ROBODOJO_CHUNK}
@@ -142,12 +176,19 @@ class Model(ModelTemplate):
         return super().on_trial_end(result)
 
     def reset(self):
+        if self.bench_name == "LIBERO-Plus":
+            self.libero.reset()
+            return
         self.episodes = {}
         self.order = []
         if self._audit is not None:
             self._audit.record("reset", self.episodes, self.order)
 
     def update_obs(self, obs):
+        if self.bench_name == "LIBERO-Plus":
+            if not (obs.get("instruction") or obs.get("instructions")):
+                obs = dict(obs, instruction=self.case_instruction)
+            return self.libero.observe(obs)
         if self._audit is None:
             return self.update_obs_batch([obs])
         self._update_obs_batch([obs], batch=False)
@@ -177,6 +218,8 @@ class Model(ModelTemplate):
             self._audit.record("observation", obs_list, indices, self.episodes, batch)
 
     def get_action(self):
+        if self.bench_name == "LIBERO-Plus":
+            return self.libero.predict()
         if self._audit is None:
             return self.get_action_batch(self.order[:1])[0]
         return self._get_action_batch(self.order[:1])[0]
@@ -187,6 +230,8 @@ class Model(ModelTemplate):
         return self._get_action_batch(env_idx_list)
 
     def _get_action_batch(self, env_idx_list):
+        from XPolicyLab.utils.action_chunks import validate_action_chunk
+
         requested = self.order if env_idx_list is None else env_idx_list
         if isinstance(requested, (int, np.integer)):
             requested = [requested]

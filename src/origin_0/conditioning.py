@@ -111,6 +111,37 @@ def read_quantile_stats(root):
     return low, high
 
 
+LIBERO_PLUS_STATS_SHA256 = "d7d8d4a8c3f8982d2596bdccf192c4abfcc6778023f8440c9b3f2b19419911b7"
+
+
+def read_libero_plus_stats(statsdir):
+    data = (Path(statsdir) / "eef.json").read_bytes()
+    if hashlib.sha256(data).hexdigest() != LIBERO_PLUS_STATS_SHA256:
+        raise ValueError("LIBERO-Plus statistics SHA-256 mismatch")
+
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("Invalid LIBERO-Plus statistics schema")
+        return fields
+
+    fields = json.loads(data, object_pairs_hook=unique_fields)
+    if (not isinstance(fields, dict) or fields.keys() != {"target_key", "q01", "q99"}
+            or fields["target_key"] != "eef"):
+        raise ValueError("Invalid LIBERO-Plus statistics schema")
+    endpoints = []
+    for key in ("q01", "q99"):
+        values = fields[key]
+        if not isinstance(values, list) or any(type(value) not in (int, float) for value in values):
+            raise ValueError(f"Invalid LIBERO-Plus statistics {key}")
+        with np.errstate(over="ignore"):
+            endpoints.append(array(values, (10,), key, np.float32))
+    low, high = endpoints
+    if (low >= high).any():
+        raise ValueError("Invalid LIBERO-Plus statistics bounds")
+    return low, high
+
+
 def compose_prompt(instruction):
     if not isinstance(instruction, str) or not instruction.strip():
         raise ValueError("Missing instruction")
