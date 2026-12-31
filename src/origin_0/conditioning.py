@@ -1,4 +1,4 @@
-"""Frozen Clean z-score endpoints and language conditioning."""
+"""Frozen action endpoints and language conditioning."""
 
 import hashlib
 import json
@@ -34,6 +34,81 @@ def read_stats(root):
             raise ValueError(f"Invalid scale: {key}")
         stats[key] = (mean - scale, mean + scale)
     return stats
+
+
+ROBODOJO_STATS = {
+    "eef/left": "19a2a1274d5230982d104640b08719fb8eb8ba6ce9906813b0014ef597a9cba5",
+    "eef/right": "9005b122365e57ed0afa2f9c394af93df2ac178ffdc5e6dd701b22ed7f220cd3",
+    "joint/arx5/left": "bc8154e986e88cb3f0d9b3f17351f335c81a9a14c3b00e0f907e0bd504eaf236",
+    "joint/arx5/right": "84083abdbb78e185600b18f9e11b470d7c1e42c7b1f3f0e8bdb48ae6ff6376f6",
+}
+ROBODOJO_TARGET_KEYS = tuple(ROBODOJO_STATS)
+ROBODOJO_TARGET_WIDTHS = (10, 10, 6, 6)
+ROBODOJO_SLOTS = 5
+ROBODOJO_SLOT_WIDTH = 10
+
+
+def robodojo_dim_mask():
+    mask = np.zeros((ROBODOJO_SLOTS, ROBODOJO_SLOT_WIDTH), dtype=bool)
+    for row, width in enumerate(ROBODOJO_TARGET_WIDTHS):
+        mask[row, :width] = True
+    return mask
+
+
+PRETRAIN_STATS = {
+    "eef/left": "711472a741b46bf6fe9ca3c3efdfb6c1756001d858bec7397e3b92e11bd6fd04",
+    "eef/right": "9c34a77fffc92ed00b7f902c50be6fabe8e44a40dc0df73d25695dc2c17898cf",
+}
+
+
+def read_pretrain_eef(root):
+    """Return quantile endpoints for the published co-trained EEF statistics."""
+    stats = {}
+    for key, digest in PRETRAIN_STATS.items():
+        data = (Path(root) / (key + ".json")).read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"Wrong pretrained statistics: {key}")
+        fields = json.loads(data)
+        if fields.get("target_key") != key or fields.get("normalization") != "quantile":
+            raise ValueError(f"Wrong pretrained statistics target: {key}")
+        q01 = array(fields["q01"], (10,), f"{key}/q01", np.float32)
+        q99 = array(fields["q99"], (10,), f"{key}/q99", np.float32)
+        stats[key] = (q01, q99)
+    return stats
+
+
+def pretrain_robotwin_endpoints(root):
+    stats = read_pretrain_eef(root)
+    return np.stack([stats["eef/left"], stats["eef/right"]], axis=1)
+
+
+def read_pretrain_robodojo_stats(root):
+    """Pack pretrained EEF quantiles into the RoboDojo ``[5, 10]`` slot layout."""
+    stats = read_pretrain_eef(root)
+    low = np.zeros((ROBODOJO_SLOTS, ROBODOJO_SLOT_WIDTH), dtype=np.float32)
+    high = np.zeros_like(low)
+    for row, key in enumerate(("eef/left", "eef/right")):
+        low[row], high[row] = stats[key]
+    return low, high
+
+
+def read_quantile_stats(root):
+    """Return ``(low, high)`` arrays of shape ``[5, 10]`` from packaged RoboDojo stats."""
+    root = Path(root)
+    low = np.zeros((ROBODOJO_SLOTS, ROBODOJO_SLOT_WIDTH), dtype=np.float32)
+    high = np.zeros_like(low)
+    for row, (key, width) in enumerate(zip(ROBODOJO_TARGET_KEYS, ROBODOJO_TARGET_WIDTHS)):
+        data = (root / (key + ".json")).read_bytes()
+        if hashlib.sha256(data).hexdigest() != ROBODOJO_STATS[key]:
+            raise ValueError(f"Wrong RoboDojo statistics: {key}")
+        fields = json.loads(data)
+        if fields.get("target_key") != key:
+            raise ValueError(f"Wrong RoboDojo statistics target: {key}")
+        q01 = array(fields["q01"], (width,), f"{key}/q01", np.float32)
+        q99 = array(fields["q99"], (width,), f"{key}/q99", np.float32)
+        low[row, :width] = q01
+        high[row, :width] = q99
+    return low, high
 
 
 def compose_prompt(instruction):

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "origin-0"
 version = "1.4.2"
-description = "ORIGIN-0 RoboTwin inference"
+description = "ORIGIN-0 RoboTwin and RoboDojo inference"
 requires-python = ">=3.10"
 dependencies = ["torch>=2.6", "numpy>=1.26", "scipy>=1.11", "PyYAML>=6", "tokenizers==0.21.4", "rich"]
 
